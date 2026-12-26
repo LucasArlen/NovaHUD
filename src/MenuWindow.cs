@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
@@ -84,6 +85,14 @@ namespace NovaHud
             Check("Summary", delegate(bool v) { config.Summary = v; });
             Check("Alert", delegate(bool v) { config.Alert = v; });
 
+            BuildCap();
+            BuildKeys();
+            foreach (string n in Numbers) BuildNumber(n);
+            root.PreviewMouseDown += delegate(object o, MouseButtonEventArgs e)
+            {
+                if (box != null && !box.IsMouseOver) EndEdit(true);
+            };
+
             CheckBox boot = Get<CheckBox>("Boot");
             boot.IsChecked = Startup.Enabled;
             boot.IsEnabled = Startup.IsAdmin; // sem admin não dá para criar a tarefa
@@ -102,7 +111,7 @@ namespace NovaHud
                 b.Click += delegate { Preset(n); };
             }
             Get<Button>("Sessions").Click += delegate { if (OpenSessions != null) OpenSessions(); };
-            Get<Button>("Reset").Click += delegate { profiles.ResetActive(); Sync(); Changed(); };
+            Get<Button>("Reset").Click += delegate { profiles.ResetActive(); DropCap(); Sync(); Changed(); if (ApplyKeys != null) ApplyKeys(); };
 
             // Só afetam a prévia, não são configurações.
             foreach (RadioButton r in Get<Panel>("SimBox").Children)
@@ -131,6 +140,7 @@ namespace NovaHud
 
         void ShowPage(int n)
         {
+            EndEdit(true);
             // Na página de posição a prévia fica menor, para dar para ver o overlay andando nos dois eixos.
             Get<Viewbox>("PreviewBox").MaxHeight = n == 1 ? 110 : double.PositiveInfinity;
             Get<TextBlock>("PageTitle").Text = PageNames[n];
@@ -216,6 +226,243 @@ namespace NovaHud
             loading = false;
             UpdateUi();
             UpdateScope();
+            LoadCap();
+        }
+
+        // ---- Atalhos: clica no botão e aperta a combinação nova ----
+
+        public Action PauseKeys;       // solta os atalhos, para a combinação chegar até aqui
+        public Func<bool[]> ApplyKeys; // registra os de config e diz quais o Windows aceitou
+        static readonly string[] KeyNames = { "KeyMenu", "KeyShow", "KeyMove" };
+        int waiting = -1; // botão que espera uma combinação
+
+        int KeyOf(int i) { return i == 0 ? config.KeyMenu : i == 1 ? config.KeyShow : config.KeyMove; }
+
+        void SetKey(int i, int s) { if (i == 0) config.KeyMenu = s; else if (i == 1) config.KeyShow = s; else config.KeyMove = s; }
+
+        void BuildKeys()
+        {
+            for (int k = 0; k < 3; k++)
+            {
+                int i = k;
+                Button b = Get<Button>(KeyNames[i]);
+                b.Click += delegate
+                {
+                    bool again = waiting == i;
+                    EndKey();
+                    if (again) return;
+                    waiting = i;
+                    if (PauseKeys != null) PauseKeys();
+                    b.Content = "Aperte as teclas...";
+                    KeyNote("Esc cancela.");
+                    b.Focus();
+                };
+                b.LostKeyboardFocus += delegate { if (IsActive && waiting == i) EndKey(); };
+                b.PreviewKeyDown += delegate(object o, KeyEventArgs e)
+                {
+                    if (waiting != i) return;
+                    e.Handled = true;
+                    if (!e.IsRepeat) PressKey(e.Key == Key.System ? e.SystemKey : e.Key == Key.DeadCharProcessed ? e.DeadCharProcessedKey : e.Key, Keyboard.Modifiers);
+                };
+            }
+            Deactivated += delegate { EndKey(); }; // fora desta janela os atalhos voltam a valer
+            KeyNote("");
+        }
+
+        void KeyNote(string text) { Get<TextBlock>("KeyNote").Text = text == "" ? "Clique num atalho para trocar." : text; }
+
+        public void PressKey(Key key, ModifierKeys with)
+        {
+            if (key >= Key.LeftShift && key <= Key.RightAlt || key == Key.LWin || key == Key.RWin) return; // falta a tecla principal
+            if (key == Key.Escape) { EndKey(); return; }
+            int i = waiting, s = Shortcut.Of(key, with), old = KeyOf(i);
+            if (!Shortcut.Valid(s))
+            {
+                KeyNote("Use Ctrl, Alt ou Shift com uma tecla F, ou duas delas com outra tecla. Esc cancela.");
+                return;
+            }
+            for (int j = 0; j < 3; j++)
+                if (j != i && KeyOf(j) == s) { KeyNote(Shortcut.Text(s) + " já é outro atalho do NovaHud. Tente outra combinação."); return; }
+            SetKey(i, s);
+            if (ApplyKeys != null && !ApplyKeys()[i])
+            {
+                SetKey(i, old);
+                PauseKeys();
+                KeyNote(Shortcut.Text(s) + " já está em uso por outro programa. Tente outra combinação.");
+                return;
+            }
+            waiting = -1;
+            KeyNote("");
+            Changed();
+        }
+
+        void EndKey()
+        {
+            if (waiting < 0) return;
+            waiting = -1;
+            if (ApplyKeys != null) ApplyKeys();
+            KeyNote("");
+            UpdateUi();
+        }
+
+        // ---- Dois cliques no número abrem a edição ----
+
+        static readonly string[] Numbers = { "PosX", "PosY", "Scale", "Gap", "Back", "Glow", "Flare", "Temp", "Cap" };
+        TextBox box;
+        string editing, before;
+
+        void BuildNumber(string name)
+        {
+            TextBlock label = Get<TextBlock>(name + "V");
+            label.Background = Brushes.Transparent; // a área toda recebe o clique, não só as letras
+            label.Cursor = Cursors.IBeam;
+            label.ToolTip = "Dois cliques para digitar";
+            label.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e)
+            {
+                if (e.ClickCount != 2) return;
+                e.Handled = true;
+                Edit(name);
+            };
+        }
+
+        void Edit(string name)
+        {
+            EndEdit(true);
+            TextBlock label = Get<TextBlock>(name + "V");
+            double now = name == "Cap" ? cap : Get<Slider>(name).Value;
+            editing = name;
+            before = now.ToString("0.#");
+            box = new TextBox();
+            box.Text = before;
+            box.MaxLength = 6;
+            box.Width = Math.Max(60, label.ActualWidth);
+            box.Margin = label.Margin;
+            box.TextAlignment = TextAlignment.Right;
+            box.VerticalAlignment = VerticalAlignment.Center;
+            HeaderedContentControl card = ((FrameworkElement)label.Parent).Parent as HeaderedContentControl;
+            if (card != null) System.Windows.Automation.AutomationProperties.SetName(box, (string)card.Header);
+            TextBox mine = box;
+            // Trocar de janela não fecha a edição, e uma caixa já fechada perde o foco com atraso.
+            box.LostKeyboardFocus += delegate { if (IsActive && box == mine) EndEdit(true); };
+            box.PreviewKeyDown += delegate(object o, KeyEventArgs e)
+            {
+                if (e.Key != Key.Enter && e.Key != Key.Escape) return;
+                e.Handled = true;
+                EndEdit(e.Key == Key.Enter);
+            };
+            Panel row = (Panel)label.Parent;
+            row.Children.Insert(row.Children.IndexOf(label), box);
+            label.Visibility = Visibility.Collapsed;
+            box.SelectAll();
+            box.Focus();
+        }
+
+        void EndEdit(bool keep)
+        {
+            if (box == null) return;
+            TextBox done = box;
+            box = null; // tirar a caixa da tela também tira o foco dela
+            TextBlock label = Get<TextBlock>(editing + "V");
+            ((Panel)label.Parent).Children.Remove(done);
+            label.Visibility = Visibility.Visible;
+            double v;
+            string text = done.Text.Trim().TrimEnd('%', '°').Trim().Replace(',', '.');
+            if (!keep || done.Text == before || !double.TryParse(text, System.Globalization.NumberStyles.AllowDecimalPoint | System.Globalization.NumberStyles.AllowLeadingSign,
+                System.Globalization.CultureInfo.InvariantCulture, out v)) return;
+            v = Math.Round(v, editing == "PosX" || editing == "PosY" ? 1 : 0);
+            Slider bar = Get<Slider>(editing);
+            // O limite de FPS aceita mais do que a barra mostra; 0 é sem limite.
+            if (editing == "Cap") ChooseCap(v <= 0 ? 0 : (int)Math.Max(FpsCap.Min, Math.Min(FpsCap.Max, v)));
+            else bar.Value = Math.Max(bar.Minimum, Math.Min(bar.Maximum, v));
+        }
+
+        // ---- Limite de FPS: mora no driver da NVIDIA, então é lido e gravado lá ----
+
+        // Só o programa de verdade liga isto; os testes nunca mexem no driver.
+        public static Func<string, FpsCap.State> ReadCap;
+        public static Func<string, string, int, string> WriteCap;
+        public static Func<string, string> ClearCap;
+
+        public static void UseDriver() { ReadCap = FpsCap.Read; WriteCap = FpsCap.Write; ClearCap = FpsCap.Clear; }
+
+        readonly DispatcherTimer capSaver = new DispatcherTimer();
+        int cap, capAsk;
+        bool capPending;
+
+        void BuildCap()
+        {
+            int hz = GameInfo.ScreenHz();
+            Slider bar = Get<Slider>("Cap");
+            bar.Maximum = Math.Max(240, hz);
+            bar.ValueChanged += delegate { if (!loading) ChooseCap(bar.Value < 30 ? 0 : (int)bar.Value); };
+            Button gsync = Get<Button>("CapGsync");
+            gsync.Visibility = hz >= 60 ? Visibility.Visible : Visibility.Collapsed;
+            gsync.Tag = FpsCap.ForGsync(hz).ToString();
+            gsync.Content = "G-SYNC (" + gsync.Tag + ")";
+            foreach (Button b in Get<Panel>("CapPresets").Children)
+            {
+                int n = int.Parse((string)b.Tag);
+                b.Click += delegate { ChooseCap(n); };
+            }
+            capSaver.Interval = TimeSpan.FromMilliseconds(500);
+            capSaver.Tick += delegate { SaveCap(); };
+        }
+
+        void ShowCap(int value, string note)
+        {
+            cap = value;
+            bool was = loading;
+            loading = true;
+            Get<Slider>("Cap").Value = value == 0 ? 29 : value;
+            loading = was;
+            Get<TextBlock>("CapV").Text = value == 0 ? "Sem limite" : value + " FPS";
+            Get<TextBlock>("CapNote").Text = note;
+        }
+
+        void ChooseCap(int value)
+        {
+            ShowCap(value, "");
+            capPending = true;
+            capSaver.Stop();
+            capSaver.Start(); // espera parar de arrastar
+        }
+
+        void SaveCap()
+        {
+            capSaver.Stop();
+            if (!capPending || WriteCap == null) return;
+            capPending = false;
+            capAsk++; // uma leitura em andamento já ficou velha
+            string error = WriteCap(profiles.Active, NameOf(profiles.Active), cap);
+            Get<TextBlock>("CapNote").Text = error ?? "Salvo. Se o jogo estiver aberto, feche e abra de novo para valer.";
+        }
+
+        void DropCap()
+        {
+            capSaver.Stop();
+            capPending = false;
+            if (ClearCap != null) ClearCap(profiles.Active);
+        }
+
+        // O driver leva uns 0,2 s para responder, então a leitura não segura a janela.
+        void LoadCap()
+        {
+            if (capPending) return;
+            string exe = profiles.Active;
+            int ask = ++capAsk;
+            Get<UIElement>("CapRows").IsEnabled = false;
+            Func<string, FpsCap.State> read = ReadCap;
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                FpsCap.State s = read == null ? new FpsCap.State() : read(exe);
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (ask != capAsk) return;
+                    Get<UIElement>("CapRows").IsEnabled = s.Ok;
+                    ShowCap(s.Value, !s.Ok ? "O limite de FPS precisa de uma placa NVIDIA."
+                        : exe != "" && s.Own < 0 && s.Global > 0 ? "Seguindo o limite de todos os jogos." : "");
+                }));
+            });
         }
 
         void Changed()
@@ -243,6 +490,10 @@ namespace NovaHud
             Get<UIElement>("SlimRow").IsEnabled = config.Look == 3 || config.Look == 4; // os outros não têm duas colunas largas
             Get<UIElement>("ColorRow").IsEnabled = config.Look != 3 && config.Look != 4; // NVIDIA e AMD têm cor própria
             Get<UIElement>("TempRow").IsEnabled = config.Alert;
+
+            for (int i = 0; i < 3; i++) if (i != waiting) Get<Button>(KeyNames[i]).Content = Shortcut.Text(KeyOf(i));
+            System.Windows.Automation.AutomationProperties.SetHelpText(Get<UIElement>("CornerCard"),
+                "Lugares prontos. No jogo, " + Shortcut.Text(config.KeyMove) + " passa para o próximo");
 
             MovePreview();
             preview.LayoutTransform = new ScaleTransform(config.Scale, config.Scale);
@@ -340,6 +591,7 @@ namespace NovaHud
             {
                 ComboBoxItem item = box.SelectedItem as ComboBoxItem;
                 if (item == null) return;
+                SaveCap();
                 if (pending) SaveNow(); // o que mudou há pouco pertence ao perfil anterior
                 profiles.Select((string)item.Tag);
                 Sync();
@@ -350,6 +602,7 @@ namespace NovaHud
                 saver.Stop();
                 pending = false;
                 profiles.Delete(profiles.Active);
+                DropCap();
                 Sync();
                 changed();
             };
@@ -486,8 +739,11 @@ namespace NovaHud
         protected override void OnClosed(EventArgs e)
         {
             animation.Stop();
+            EndKey();
+            EndEdit(true);
             saver.Stop();
             if (pending) SaveNow();
+            SaveCap();
             base.OnClosed(e);
         }
     }

@@ -1,4 +1,4 @@
-# NovaHud
+﻿# NovaHud
 
 Overlay de desempenho para jogos no Windows 11, feito para conviver com mods: ele **não injeta nada no jogo**. O FPS vem dos eventos que o próprio Windows emite (ETW), e o painel é uma janela transparente por cima da tela.
 
@@ -15,7 +15,9 @@ Overlay de desempenho para jogos no Windows 11, feito para conviver com mods: el
 - A causa provável de cada travada (VRAM cheia, disco, outro programa...).
 - Resumo da partida ao fechar o jogo, com comparação entre sessões.
 
-Há cinco visuais (Cápsula, NVIDIA, AMD, Clássico e Retrô), ajuste livre de posição e tamanho, e perfil por jogo.
+Há cinco visuais (Cápsula, NVIDIA, AMD, Clássico e Retrô), ajuste livre de posição e tamanho, e perfil por jogo. Dois cliques no número ao lado de uma barra abrem a edição, para digitar o valor exato.
+
+O **limitador de FPS**, geral ou por jogo, também não injeta nada: o NovaHud escreve o valor no perfil do driver da NVIDIA (o mesmo limite do NVIDIA App) e o driver segura os quadros. A mudança vale na próxima vez que o jogo abrir.
 
 ![Menu](docs/menu.png)
 
@@ -25,7 +27,7 @@ Há cinco visuais (Cápsula, NVIDIA, AMD, Clássico e Retrô), ajuste livre de p
 
 - Windows 10 ou 11 de 64 bits. O .NET Framework 4.8 já vem nele.
 - Permissão de administrador, exigida pelo Windows para ler o FPS.
-- **Placa NVIDIA** para os dados da placa de vídeo, lidos pelo driver dela (NVML). Com placas AMD ou Intel, essa parte não aparece. O visual "AMD" é só o estilo.
+- **Placa NVIDIA** para os dados da placa de vídeo, lidos pelo driver dela (NVML), e para o limitador de FPS. Com placas AMD ou Intel, essa parte não aparece. O visual "AMD" é só o estilo.
 - Temperatura e consumo do processador: só AMD Ryzen e com o driver [PawnIO](https://pawnio.eu) (veja abaixo).
 
 ## Como compilar
@@ -53,6 +55,8 @@ O módulo é de terceiros (LGPL-2.1) e não faz parte deste repositório. Alguns
 | Ctrl+Alt+F9 | Abre o menu |
 | Ctrl+Alt+F10 | Mostra ou esconde o overlay |
 | Ctrl+Alt+F11 | Troca a posição |
+
+Os três podem ser trocados em **Comportamento → Atalhos do teclado**.
 
 ## Testes
 

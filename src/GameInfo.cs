@@ -168,6 +168,9 @@ namespace NovaHud
             catch (FileNotFoundException) { return ""; }
         }
 
+        // Taxa da tela principal.
+        public static int ScreenHz() { return RefreshRate(IntPtr.Zero); }
+
         static int RefreshRate(IntPtr window)
         {
             MonitorInfoEx mi = new MonitorInfoEx();

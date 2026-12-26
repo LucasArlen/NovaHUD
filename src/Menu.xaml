@@ -116,7 +116,7 @@
         </StackPanel>
 
         <StackPanel>
-          <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE7F4;" Header="Posição na tela" AutomationProperties.HelpText="Lugares prontos. No jogo, Ctrl+Alt+F11 passa para o próximo">
+          <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE7F4;" x:Name="CornerCard" Header="Posição na tela">
             <Border Background="{StaticResource Subtle}" BorderBrush="{StaticResource Strong}" BorderThickness="1" CornerRadius="5" Padding="2">
               <UniformGrid x:Name="CornerBox" Columns="3">
                 <RadioButton Style="{StaticResource Spot}" Tag="0" ToolTip="Em cima, à esquerda" HorizontalContentAlignment="Left" VerticalContentAlignment="Top"/>
@@ -166,6 +166,23 @@
         </StackPanel>
 
         <StackPanel>
+          <StackPanel x:Name="CapRows">
+            <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xEC4A;" Header="Limite de FPS" AutomationProperties.HelpText="Feito pelo driver da NVIDIA. Vale na próxima vez que o jogo abrir">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Val}" x:Name="CapV" MinWidth="80"/>
+                <Slider x:Name="Cap" Minimum="29" Maximum="240" TickFrequency="1" SmallChange="1" LargeChange="10"/>
+              </StackPanel>
+            </HeaderedContentControl>
+            <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE945;" Header="Limites prontos" AutomationProperties.HelpText="O do G-SYNC fica um pouco abaixo da taxa da tela">
+              <StackPanel x:Name="CapPresets" Orientation="Horizontal">
+                <Button Tag="0" Content="Sem limite"/>
+                <Button Tag="60" Content="60" Margin="8,0,0,0"/>
+                <Button Tag="120" Content="120" Margin="8,0,0,0"/>
+                <Button x:Name="CapGsync" Tag="0" Content="G-SYNC" Margin="8,0,0,0"/>
+              </StackPanel>
+            </HeaderedContentControl>
+          </StackPanel>
+          <TextBlock x:Name="CapNote" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="1,2,0,14"/>
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE7E8;" Header="Iniciar com o Windows" AutomationProperties.HelpText="Abre sozinho, sem pedir permissão"><CheckBox x:Name="Boot"/></HeaderedContentControl>
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE7FC;" Header="Mostrar só durante os jogos"><CheckBox x:Name="OnlyGames"/></HeaderedContentControl>
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE81C;" Header="Resumo ao fechar o jogo" AutomationProperties.HelpText="FPS médio, travadas e a causa provável"><CheckBox x:Name="Summary"/></HeaderedContentControl>
@@ -180,9 +197,10 @@
             </HeaderedContentControl>
           </StackPanel>
           <TextBlock Style="{StaticResource Head}" Text="Atalhos do teclado"/>
-          <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE765;" Header="Abrir esta janela"><Label Style="{StaticResource Key}" Content="Ctrl + Alt + F9"/></HeaderedContentControl>
-          <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE765;" Header="Mostrar ou esconder o overlay"><Label Style="{StaticResource Key}" Content="Ctrl + Alt + F10"/></HeaderedContentControl>
-          <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE765;" Header="Trocar a posição"><Label Style="{StaticResource Key}" Content="Ctrl + Alt + F11"/></HeaderedContentControl>
+          <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE765;" Header="Abrir esta janela"><Button x:Name="KeyMenu" MinWidth="150"/></HeaderedContentControl>
+          <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE765;" Header="Mostrar ou esconder o overlay"><Button x:Name="KeyShow" MinWidth="150"/></HeaderedContentControl>
+          <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE765;" Header="Trocar a posição"><Button x:Name="KeyMove" MinWidth="150"/></HeaderedContentControl>
+          <TextBlock x:Name="KeyNote" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="1,2,0,14"/>
         </StackPanel>
       </Grid>
     </ScrollViewer>

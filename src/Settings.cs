@@ -31,6 +31,7 @@ namespace NovaHud
         public bool Ram = true;
         public bool OnlyInGames = false;
         public bool Summary = true;       // abre o resumo quando o jogo fecha
+        public int KeyMenu = 0x378, KeyShow = 0x379, KeyMove = 0x37A; // atalhos (veja Shortcut): Ctrl+Alt+F9, F10 e F11
 
         // Depois de instalado, há um só arquivo de configuração: o da pasta instalada.
         public static string FilePath = File.Exists(Startup.InstalledIni)
@@ -92,6 +93,9 @@ namespace NovaHud
             x.CopyFrom(other);
             x.OnlyInGames = OnlyInGames;
             x.Summary = Summary;
+            x.KeyMenu = KeyMenu;
+            x.KeyShow = KeyShow;
+            x.KeyMove = KeyMove;
             return string.Join("\n", x.Lines()) == string.Join("\n", Lines());
         }
 
@@ -149,7 +153,16 @@ namespace NovaHud
             s.Ram = Flag(kv, "ram", s.Ram);
             s.OnlyInGames = Flag(kv, "so_em_jogos", s.OnlyInGames);
             s.Summary = Flag(kv, "resumo", s.Summary);
+            s.KeyMenu = Keys(kv, "atalho_menu", s.KeyMenu);
+            s.KeyShow = Keys(kv, "atalho_mostrar", s.KeyShow);
+            s.KeyMove = Keys(kv, "atalho_posicao", s.KeyMove);
             return s;
+        }
+
+        static int Keys(Dictionary<string, string> kv, string key, int def)
+        {
+            int v = (int)Num(kv, key, def, 0, 0xFFFF);
+            return Shortcut.Valid(v) ? v : def;
         }
 
         string[] Lines()
@@ -180,7 +193,10 @@ namespace NovaHud
                     "cpu=" + (Cpu ? 1 : 0),
                     "ram=" + (Ram ? 1 : 0),
                     "so_em_jogos=" + (OnlyInGames ? 1 : 0),
-                    "resumo=" + (Summary ? 1 : 0)
+                    "resumo=" + (Summary ? 1 : 0),
+                    "atalho_menu=" + KeyMenu,
+                    "atalho_mostrar=" + KeyShow,
+                    "atalho_posicao=" + KeyMove
                 };
         }
 

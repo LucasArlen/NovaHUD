@@ -30,7 +30,8 @@ namespace NovaHud
         bool userHidden;
         bool closing;
         DateTime nextSlow, causeUntil, nextInfo;
-        uint infoPid;
+        uint infoPid, capPid;
+        int cap; // limite de FPS que o driver aplica ao jogo em foco
         readonly GameDetector detector = new GameDetector();
         readonly Limiter limiter = new Limiter();
         readonly ActivitySampler activity = new ActivitySampler();
@@ -69,9 +70,7 @@ namespace NovaHud
             // Cliques atravessam, nunca recebe foco, fora do Alt+Tab.
             SetWindowLong(hwnd, -20, GetWindowLong(hwnd, -20) | 0x20 | 0x80 | 0x08000000);
             HwndSource.FromHwnd(hwnd).AddHook(Hook);
-            bool k1 = RegisterHotKey(hwnd, 1, 0x4003, 0x79); // Ctrl+Alt+F10
-            bool k3 = RegisterHotKey(hwnd, 3, 0x4003, 0x78); // Ctrl+Alt+F9
-            bool k2 = RegisterHotKey(hwnd, 2, 0x4003, 0x7A); // Ctrl+Alt+F11
+            bool[] keys = ApplyKeys();
 
             tracer.Start();
             if (tracer.Running) view.Status = "sem jogo em foco";
@@ -85,14 +84,27 @@ namespace NovaHud
                 view.InvalidateMeasure();
             };
             BuildTray();
-            if (!k1 || !k2 || !k3)
-                tray.ShowBalloonTip(5000, "NovaHud", "Um atalho já está em uso por outro programa. Use o menu do ícone.",
+            if (Array.IndexOf(keys, false) >= 0)
+                tray.ShowBalloonTip(5000, "NovaHud", "Um atalho já está em uso por outro programa. Troque em Personalizar, Comportamento.",
                     Forms.ToolTipIcon.Info);
 
             timer.Tick += delegate { Refresh(); };
             timer.Start();
             Refresh();
         }
+
+        // Registra os atalhos escolhidos e diz quais o Windows aceitou: menu, mostrar, posição.
+        bool[] ApplyKeys()
+        {
+            PauseKeys();
+            int[] keys = { config.KeyMenu, config.KeyShow, config.KeyMove };
+            bool[] ok = new bool[3];
+            for (int i = 0; i < 3; i++)
+                ok[i] = RegisterHotKey(hwnd, i + 1, 0x4000 | (uint)(keys[i] >> 8), (uint)(keys[i] & 255)); // 0x4000: segurar não repete
+            return ok;
+        }
+
+        void PauseKeys() { for (int i = 1; i <= 3; i++) UnregisterHotKey(hwnd, i); }
 
         void Refresh()
         {
@@ -131,6 +143,18 @@ namespace NovaHud
                 nextTechs = DateTime.UtcNow.AddMilliseconds(100);
                 if (view.Game.SetActive(activity.Active((int)pid))) view.InvalidateMeasure();
             }
+            if (isGame && capPid != pid)
+            {
+                capPid = pid;
+                cap = 0;
+                uint asked = pid;
+                string exe = ProcessName((int)pid);
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    int found = FpsCap.Read(exe).Value;
+                    Dispatcher.BeginInvoke(new Action(delegate { if (capPid == asked) cap = found; }));
+                });
+            }
             bool wantInfo = config.Tech && isGame;
             if (wantInfo) infoWanted = DateTime.UtcNow;
             else if (activity.Running && !readingInfo && (DateTime.UtcNow - infoWanted).TotalSeconds > 30) activity.Stop();
@@ -161,7 +185,7 @@ namespace NovaHud
                 sensors.WantCpuTemp = isGame && config.Cpu;
                 view.Sensors = sensors.Read();
                 if (isGame && view.Sensors.HasGpu)
-                    view.Limit = limiter.Add(view.Frames.Fps, view.Sensors.GpuLoad, view.Game == null ? 0 : view.Game.Hz);
+                    view.Limit = limiter.Add(view.Frames.Fps, view.Sensors.GpuLoad, view.Game == null ? 0 : view.Game.Hz, cap);
                 else { limiter.Reset(); view.Limit = ""; }
                 recorder.Second((int)pid, gameFocused, view.Sensors);
                 string exe, name;
@@ -216,8 +240,8 @@ namespace NovaHud
         {
             if (msg == 0x312)
             {
-                if (wp.ToInt32() == 1) userHidden = !userHidden;
-                else if (wp.ToInt32() == 3) OpenMenu();
+                if (wp.ToInt32() == 2) userHidden = !userHidden;
+                else if (wp.ToInt32() == 1) OpenMenu();
                 else
                 {
                     int[] order = { 0, 4, 1, 2, 5, 3 }; // sentido horário
@@ -260,6 +284,8 @@ namespace NovaHud
             {
                 menuWindow = new MenuWindow(config, profiles, KnownGames(), ApplyConfig);
                 menuWindow.OpenSessions = delegate { OpenSessions(true); };
+                menuWindow.PauseKeys = PauseKeys;
+                menuWindow.ApplyKeys = ApplyKeys;
                 menuWindow.Closed += delegate { menuWindow = null; profilePid = 0; };
                 menuWindow.Show();
             }
@@ -317,13 +343,15 @@ namespace NovaHud
             tray.Visible = true;
         }
 
+        static string Keys(int s) { return Shortcut.Text(s).Replace(" + ", "+").Replace("&", "&&"); }
+
         void FillMenu(Forms.ContextMenuStrip menu)
         {
             menu.Items.Clear();
-            menu.Items.Add("Personalizar... (Ctrl+Alt+F9)", null, delegate { OpenMenu(); });
+            menu.Items.Add("Personalizar... (" + Keys(config.KeyMenu) + ")", null, delegate { OpenMenu(); });
             menu.Items.Add("Sessões...", null, delegate { OpenSessions(true); });
             menu.Items.Add(new Forms.ToolStripSeparator());
-            Item(menu.Items, "Mostrar overlay (Ctrl+Alt+F10)", !userHidden, delegate { userHidden = !userHidden; });
+            Item(menu.Items, "Mostrar overlay (" + Keys(config.KeyShow) + ")", !userHidden, delegate { userHidden = !userHidden; });
             Item(menu.Items, "Só mostrar em jogos", config.OnlyInGames, delegate { config.OnlyInGames = !config.OnlyInGames; });
             menu.Items.Add(new Forms.ToolStripSeparator());
 
@@ -337,7 +365,7 @@ namespace NovaHud
             }
             menu.Items.Add(look);
 
-            Forms.ToolStripMenuItem pos = new Forms.ToolStripMenuItem("Posição (Ctrl+Alt+F11)");
+            Forms.ToolStripMenuItem pos = new Forms.ToolStripMenuItem("Posição (" + Keys(config.KeyMove) + ")");
             string[] names = { "Superior esquerdo", "Superior direito", "Inferior direito", "Inferior esquerdo", "Centro em cima", "Centro embaixo" };
             for (int i = 0; i < names.Length; i++)
             {
@@ -369,9 +397,7 @@ namespace NovaHud
             timer.Stop();
             closing = true;
             recorder.CloseAll(); // guarda a partida em andamento
-            UnregisterHotKey(hwnd, 1);
-            UnregisterHotKey(hwnd, 2);
-            UnregisterHotKey(hwnd, 3);
+            PauseKeys();
             tray.Visible = false;
             tray.Dispose();
             tracer.Dispose();
@@ -454,6 +480,7 @@ namespace NovaHud
                 if (!first) return;
                 Application app = new Application();
                 Theme.Apply(app);
+                MenuWindow.UseDriver();
                 app.ShutdownMode = ShutdownMode.OnMainWindowClose;
                 if (admin && Array.IndexOf(args, "--instalar") >= 0)
                 {

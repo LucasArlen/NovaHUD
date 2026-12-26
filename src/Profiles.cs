@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 
@@ -31,11 +31,14 @@ namespace NovaHud
 
         public IEnumerable<KeyValuePair<string, string>> All { get { return names; } }
 
-        // Estas duas opções são do programa, não do visual de um jogo.
+        // Estas opções são do programa, não do visual de um jogo.
         static void CopyShared(Settings from, Settings to)
         {
             to.OnlyInGames = from.OnlyInGames;
             to.Summary = from.Summary;
+            to.KeyMenu = from.KeyMenu;
+            to.KeyShow = from.KeyShow;
+            to.KeyMove = from.KeyMove;
         }
 
         // Usa o perfil do jogo se existir; senão, o geral. Devolve true se algo mudou.

@@ -12,7 +12,7 @@ namespace NovaHud
 
         public void Reset() { fps.Clear(); gpu.Clear(); last = ""; }
 
-        public string Add(double f, double load, int hz)
+        public string Add(double f, double load, int hz, int cap = 0)
         {
             fps.Add(f); gpu.Add(load);
             if (fps.Count > Keep) { fps.RemoveAt(0); gpu.RemoveAt(0); }
@@ -23,14 +23,15 @@ namespace NovaHud
             if (g >= 95) return last = "GPU";
             if (g > 90 && last != "") return last; // zona de dúvida: não fica trocando
             // Só um limite segura o FPS parado num número conhecido com a placa folgada.
-            if (max - min <= mean * 0.015 && Known(mean, hz)) return last = "limite de FPS";
+            if (max - min <= mean * 0.015 && Known(mean, hz, cap)) return last = "limite de FPS";
             if (g <= 90) return last = "CPU ou jogo";
             return last;
         }
 
-        static bool Known(double f, int hz)
+        static bool Known(double f, int hz, int cap)
         {
             List<double> caps = new List<double> { 24, 30, 40, 45, 60, 72, 75, 90, 100, 120, 141, 144, 160, 165, 180, 200, 240 };
+            if (cap > 0) caps.Add(cap); // o limite escolhido no menu
             if (hz > 0)
             {
                 caps.Add(hz); caps.Add(hz / 2.0); caps.Add(hz - 3);
