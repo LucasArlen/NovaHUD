@@ -57,7 +57,7 @@ O módulo é de terceiros (LGPL-2.1) e não faz parte deste repositório. Alguns
 | Ctrl+Alt+F10 | Mostra ou esconde o overlay |
 | Ctrl+Alt+F11 | Troca a posição |
 
-Todos podem ser trocados em **Comportamento → Atalhos do teclado**.
+Todos podem ser trocados em **Comportamento → Atalhos do teclado**, inclusive por uma tecla sozinha, como F7. Ela deixa de funcionar nos outros programas enquanto o NovaHud estiver aberto.
 
 ## Testes
 

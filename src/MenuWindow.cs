@@ -278,7 +278,8 @@ namespace NovaHud
             int i = waiting, s = Shortcut.Of(key, with), old = KeyOf(i);
             if (!Shortcut.Valid(s))
             {
-                KeyNote("Use Ctrl, Alt ou Shift com uma tecla F, ou duas delas com outra tecla. Esc cancela.");
+                KeyNote("Sozinhas, só F1 a F11, Insert, Home, End, Page Up, Page Down, Pause e o teclado numérico. "
+                    + "Teclas F também vão com Ctrl, Alt ou Shift; as outras pedem duas delas. Esc cancela.");
                 return;
             }
             for (int j = 0; j < KeyNames.Length; j++)
@@ -292,7 +293,7 @@ namespace NovaHud
                 return;
             }
             waiting = -1;
-            KeyNote("");
+            KeyNote(s >> 8 != 0 ? "" : "Com o NovaHud aberto, a tecla " + Shortcut.Text(s) + " sozinha não funciona mais nos jogos e nos outros programas.");
             Changed();
         }
 
