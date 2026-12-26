@@ -21,17 +21,15 @@ function Build-Exe([string]$exe, [string[]]$extra, [string[]]$more) {
 
 # Modulo assinado do PawnIO para ler a temperatura do Ryzen; sem ele, o resto funciona igual.
 $module = "$src\AMDFamily17.bin"
-$extra = $program; if (Test-Path $module) { $extra += "/resource:$module,AMDFamily17.bin" }
+$extra = $program; if (Test-Path $module) { $extra += "/resource:$module,AMDFamily17.bin", "/resource:$src\PawnIO.Modules.txt,PawnIO.Modules.txt" }
 Build-Exe "$PSScriptRoot\NovaHud.exe" $extra
 
 if ($Instalador) {
-    # O programa do instalador vai sem o modulo, que e de terceiros.
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('NovaHud-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory $tmp | Out-Null
     try {
-        Build-Exe "$tmp\NovaHud.exe" $program
         (Get-Content "$src\app.manifest" -Raw).Replace('asInvoker', 'requireAdministrator') | Out-File "$tmp\setup.manifest" -Encoding utf8
         Build-Exe "$PSScriptRoot\NovaHud-Instalador.exe" @('/main:NovaHud.Setup', "/win32manifest:$tmp\setup.manifest",
-            "/resource:$PSScriptRoot\instalador\Setup.xaml,Setup.xaml", "/resource:$tmp\NovaHud.exe,NovaHud.exe") "$PSScriptRoot\instalador\Setup.cs"
+            "/resource:$PSScriptRoot\instalador\Setup.xaml,Setup.xaml", "/resource:$PSScriptRoot\NovaHud.exe,NovaHud.exe") "$PSScriptRoot\instalador\Setup.cs"
     } finally { Remove-Item $tmp -Recurse -Force }
 }

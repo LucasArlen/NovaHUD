@@ -112,8 +112,12 @@ namespace NovaHud
                 b.Click += delegate { Preset(n); };
             }
             Get<HeaderedContentControl>("About").Header = "NovaHud " + Installer.Version;
-            // Pelo Explorer, para o navegador não abrir como administrador junto com o NovaHud.
-            Get<Button>("Site").Click += delegate { System.Diagnostics.Process.Start("explorer.exe", Installer.Site).Dispose(); };
+            Get<Button>("Site").Click += delegate { Installer.OpenSite(Installer.Site); };
+            Get<Button>("Driver").Click += delegate { Installer.OpenSite(CpuTemp.DriverSite); };
+            Get<Button>("License").Visibility = License() == null ? Visibility.Collapsed : Visibility.Visible;
+            Get<Button>("License").Click += delegate { ShowLicense(); };
+            ShowDriver(CpuTemp.DriverMissing);
+            Activated += delegate { ShowDriver(CpuTemp.DriverMissing); }; // some quando a pessoa volta com o PawnIO instalado
             Get<Button>("Sessions").Click += delegate { if (OpenSessions != null) OpenSessions(); };
             Get<Button>("Reset").Click += delegate { profiles.ResetActive(); DropCap(); Sync(); Changed(); if (ApplyKeys != null) ApplyKeys(); };
 
@@ -733,6 +737,39 @@ namespace NovaHud
             RoutedEventHandler h = delegate { if (!loading) { set(c.IsChecked == true); Changed(); } };
             c.Checked += h;
             c.Unchecked += h;
+        }
+
+        public void ShowDriver(bool missing) { Get<UIElement>("DriverRow").Visibility = missing ? Visibility.Visible : Visibility.Collapsed; }
+
+        public static string License()
+        {
+            using (System.IO.Stream s = typeof(MenuWindow).Assembly.GetManifestResourceStream("PawnIO.Modules.txt"))
+            {
+                if (s == null) return null;
+                using (System.IO.StreamReader r = new System.IO.StreamReader(s)) return r.ReadToEnd();
+            }
+        }
+
+        void ShowLicense()
+        {
+            Window w = new Window();
+            w.Title = "Licença do módulo do PawnIO";
+            w.Owner = this;
+            w.Width = 720; w.Height = 560;
+            w.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            w.Background = new SolidColorBrush(Theme.Solid);
+            TextBox t = new TextBox();
+            t.Text = License();
+            t.IsReadOnly = true;
+            t.TextWrapping = TextWrapping.Wrap;
+            t.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            t.BorderThickness = new Thickness(0);
+            t.Padding = new Thickness(16);
+            t.Background = Brushes.Transparent;
+            t.Foreground = (Brush)Application.Current.FindResource("TextMain");
+            w.Content = t;
+            w.SourceInitialized += delegate { Theme.Frame(w); };
+            w.ShowDialog();
         }
 
         protected override void OnSourceInitialized(EventArgs e)

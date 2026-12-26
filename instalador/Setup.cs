@@ -29,6 +29,7 @@ namespace NovaHud
             Get<Button>("Go").Content = update ? "Atualizar" : "Instalar";
             Get<CheckBox>("Boot").IsChecked = !update || Startup.Enabled;
             Get<CheckBox>("Desktop").IsChecked = Installer.HasDesktopLink;
+            if (!CpuTemp.DriverMissing) Get<UIElement>("DriverRow").Visibility = Visibility.Collapsed;
             Get<Button>("Go").Click += delegate { if (done) Finish(); else Install(); };
         }
 
@@ -60,6 +61,7 @@ namespace NovaHud
             go.IsEnabled = true;
             Get<UIElement>("Options").IsEnabled = !done;
             go.Content = done ? "Abrir o NovaHud" : "Tentar de novo";
+            if (done && Get<CheckBox>("Driver").IsChecked == true) Installer.OpenSite(CpuTemp.DriverSite);
             Get<TextBlock>("State").Text = done ? "Pronto! O NovaHud está no menu Iniciar." : "Não consegui instalar. " + error;
         }
 

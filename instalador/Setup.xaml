@@ -12,6 +12,7 @@
   <StackPanel x:Name="Options">
     <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE7E8;" Header="Iniciar com o Windows" AutomationProperties.HelpText="Abre sozinho, sem pedir permissão"><CheckBox x:Name="Boot"/></HeaderedContentControl>
     <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE7F4;" Header="Atalho na área de trabalho"><CheckBox x:Name="Desktop"/></HeaderedContentControl>
+    <HeaderedContentControl x:Name="DriverRow" Style="{StaticResource Card}" Tag="&#xE9CA;" Header="Temperatura do processador (opcional)" AutomationProperties.HelpText="No fim, abre o site do PawnIO, o driver gratuito que faz essa leitura"><CheckBox x:Name="Driver"/></HeaderedContentControl>
   </StackPanel>
   <Grid Margin="0,18,0,0">
     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

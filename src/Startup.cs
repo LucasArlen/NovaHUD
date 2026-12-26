@@ -99,7 +99,6 @@ namespace NovaHud
         // Com admin: uma versão nova aberta de outra pasta atualiza a instalada.
         public static void UpdateInstalled()
         {
-            KeepModule();
             if (IsInstalledCopy || !File.Exists(InstalledExe) || !Enabled) return;
             try
             {
@@ -109,20 +108,6 @@ namespace NovaHud
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
-        }
-
-        // Guarda na pasta instalada o módulo de temperatura embutido na compilação: o do instalador vem sem ele.
-        static void KeepModule()
-        {
-            string file = Path.Combine(Folder, "AMDFamily17.bin");
-            if (!Directory.Exists(Folder) || File.Exists(file)) return;
-            using (Stream s = typeof(Startup).Assembly.GetManifestResourceStream("AMDFamily17.bin"))
-            {
-                if (s == null) return;
-                try { using (FileStream f = File.Create(file)) s.CopyTo(f); }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
         }
 
         static bool Same(string a, string b)

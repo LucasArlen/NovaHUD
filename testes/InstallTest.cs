@@ -1,4 +1,4 @@
-using System; using System.IO; using System.Text; using System.Windows; using System.Windows.Controls; using System.Windows.Media; using System.Windows.Media.Imaging; using Microsoft.Win32; using NovaHud;
+﻿using System; using System.IO; using System.Text; using System.Windows; using System.Windows.Controls; using System.Windows.Media; using System.Windows.Media.Imaging; using Microsoft.Win32; using NovaHud;
 // Instala e remove de mentira: pasta, registro e atalhos de teste, sem tocar na instalação de verdade.
 static class InstallTest {
   static void Is(string n, object a, object b) { bool ok = Equals(a, b); Console.WriteLine((ok ? "ok    " : "FALHA ") + n + " = " + a + (ok ? "" : " (esperado " + b + ")")); }
@@ -15,8 +15,12 @@ static class InstallTest {
       Is("remover tudo", Installer.Uninstall(true), null); Is("configuracao sai", File.Exists(ini), false); Is("perfis saem", Directory.Exists(prof), false); Is("arquivo alheio fica", File.Exists(Startup.Folder + "\\foto.txt"), true);
       Installer.DeleteProgramLater(); System.Threading.Thread.Sleep(5000); Is("programa sai depois", File.Exists(exe), false); Is("pasta com arquivo alheio fica", Directory.Exists(Startup.Folder), true);
       File.Delete(Startup.Folder + "\\foto.txt"); Installer.DeleteProgramLater(); System.Threading.Thread.Sleep(5000); Is("pasta vazia sai", Directory.Exists(Startup.Folder), false);
+      // A mensagem final pode ficar aberta por mais tempo que a primeira tentativa: um programa em uso só sai depois de fechar.
+      Directory.CreateDirectory(Startup.Folder); File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), exe); System.Diagnostics.ProcessStartInfo o = new System.Diagnostics.ProcessStartInfo(exe, "-n 9 127.0.0.1"); o.UseShellExecute = false; o.CreateNoWindow = true; o.RedirectStandardOutput = true;
+      using (System.Diagnostics.Process open = System.Diagnostics.Process.Start(o)) { Installer.DeleteProgramLater(); System.Threading.Thread.Sleep(5000); Is("aberto ainda fica", File.Exists(exe), true); open.WaitForExit(); }
+      System.Threading.Thread.Sleep(4000); Is("sai depois de fechar", Directory.Exists(Startup.Folder), false);
     } finally { Installer.Root.Dispose(); Registry.CurrentUser.DeleteSubKeyTree(key, false); Directory.Delete(dir, true); }
-    Application app = new Application(); Theme.Apply(app); Setup w = new Setup(); w.ShowActivated = false; w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -5000; w.Show(); w.UpdateLayout(); Is("botao", w.Get<Button>("Go").Content, "Instalar"); Is("inicio marcado", w.Get<CheckBox>("Boot").IsChecked, true);
+    Application app = new Application(); Theme.Apply(app); Setup w = new Setup(); w.ShowActivated = false; w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -5000; w.Show(); w.UpdateLayout(); Is("botao", w.Get<Button>("Go").Content, "Instalar"); Is("PawnIO e opcional", w.Get<CheckBox>("Driver").IsChecked, false); w.Get<UIElement>("DriverRow").Visibility = Visibility.Visible; w.UpdateLayout(); Is("inicio marcado", w.Get<CheckBox>("Boot").IsChecked, true);
     FrameworkElement r = (FrameworkElement)w.Content; RenderTargetBitmap b = new RenderTargetBitmap((int)r.ActualWidth + 48, (int)r.ActualHeight + 44, 96, 96, PixelFormats.Pbgra32); DrawingVisual bk = new DrawingVisual(); using (DrawingContext q = bk.RenderOpen()) q.DrawRectangle(new SolidColorBrush(Theme.Solid), null, new Rect(0, 0, 2000, 2000)); b.Render(bk); b.Render(r); PngBitmapEncoder e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(b)); using (FileStream f = File.Create(Path.Combine(a[0], "instalador.png"))) e.Save(f); w.Close();
   }
 }

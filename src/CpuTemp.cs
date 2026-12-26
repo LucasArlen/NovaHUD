@@ -6,12 +6,13 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Threading;
+using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
 namespace NovaHud
 {
     // Temperatura e consumo da CPU (AMD Ryzen e Intel) pelo driver PawnIO, que o usuário instala à parte.
-    // O NovaHud não instala nem carrega driver: sem o PawnIO, ou com outra CPU, o valor é 0 e não aparece.
+    // O PawnIO é opcional e o NovaHud não o instala: sem ele, ou com outra CPU, o valor é 0 e não aparece.
     // Os módulos AMDFamily17.bin e IntelMSR.bin são os oficiais e assinados (github.com/namazso/PawnIO.Modules, LGPL-2.1).
     // Ficam ao lado do .exe ou, no caso da AMD, embutidos nele na compilação; o PawnIO recusa os que não são assinados.
     public class CpuTemp : IDisposable
@@ -121,6 +122,31 @@ namespace NovaHud
         {
             double t = (double)((target >> 16) & 0xFF) - (double)((status >> 16) & 0x7F);
             return t > 5 && t < 125 ? t : 0;
+        }
+
+        public const string DriverSite = "https://pawnio.eu";
+
+        // Esta CPU teria temperatura se o PawnIO estivesse instalado? Só então vale oferecer.
+        public static bool DriverMissing
+        {
+            get
+            {
+                using (RegistryKey driver = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\PawnIO"))
+                    if (driver != null) return false;
+                return HasModule;
+            }
+        }
+
+        public static bool HasModule
+        {
+            get
+            {
+                using (RegistryKey k = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0"))
+                {
+                    string vendor = k == null ? "" : System.Convert.ToString(k.GetValue("VendorIdentifier", ""));
+                    return vendor == "AuthenticAMD" && Module("AMDFamily17.bin") != null || vendor == "GenuineIntel" && Module("IntelMSR.bin") != null;
+                }
+            }
         }
 
         static byte[] Module(string name)

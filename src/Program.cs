@@ -526,8 +526,8 @@ namespace NovaHud
             if (r == MessageBoxResult.Cancel) return;
             CloseOthers("NovaHud");
             string error = Installer.Uninstall(r == MessageBoxResult.Yes);
-            if (error == null) Installer.DeleteProgramLater();
             MessageBox.Show(error == null ? "O NovaHud foi removido." : "Não consegui remover. " + error, "NovaHud");
+            if (error == null) Installer.DeleteProgramLater(); // só depois da mensagem: com ela aberta o .exe está em uso
         }
 
         // Pede para fechar normalmente, o que salva a sessão em andamento; só força se não responder.

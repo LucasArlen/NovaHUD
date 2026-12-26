@@ -7,7 +7,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("NovaHud")]
 [assembly: AssemblyProduct("NovaHud")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
 
 namespace NovaHud
 {
@@ -26,6 +26,9 @@ namespace NovaHud
         static string MenuLink { get { return Path.Combine(MenuFolder, "NovaHud.lnk"); } }
         static string DesktopLink { get { return Path.Combine(DesktopFolder, "NovaHud.lnk"); } }
         public static bool HasDesktopLink { get { return File.Exists(DesktopLink); } }
+
+        // Pelo Explorer, para o navegador não abrir como administrador.
+        public static void OpenSite(string url) { Process.Start("explorer.exe", url).Dispose(); }
 
         // Devolve null se deu certo, ou a mensagem de erro. Configurações e sessões existentes ficam como estão.
         public static string Install(byte[] program, bool boot, bool desktop)
@@ -113,10 +116,12 @@ namespace NovaHud
         }
 
         // Um programa não consegue apagar a si mesmo: o Windows faz isso logo depois que ele fecha.
+        // Tenta por um minuto e para assim que conseguir, para nunca apagar uma instalação nova.
         public static void DeleteProgramLater()
         {
             ProcessStartInfo psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"),
-                "/c \"ping -n 4 127.0.0.1 >nul & del /f \"" + Startup.InstalledExe + "\" & rmdir \"" + Startup.Folder + "\"\"");
+                "/c \"for /l %i in (1,1,60) do @(ping -n 2 127.0.0.1 >nul & del /f \"" + Startup.InstalledExe + "\" & if not exist \"" +
+                Startup.InstalledExe + "\" (rmdir \"" + Startup.Folder + "\" & exit))\"");
             psi.UseShellExecute = false;
             psi.CreateNoWindow = true;
             psi.WorkingDirectory = Environment.SystemDirectory;

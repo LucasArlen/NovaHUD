@@ -35,7 +35,7 @@ O **limitador de FPS**, geral ou por jogo, também não injeta nada: o NovaHud e
 | Consumo em watts | sim | sim | não |
 | Limitador de FPS | sim | não | não |
 
-- Temperatura e consumo do processador: AMD Ryzen e Intel, com o driver [PawnIO](https://pawnio.eu) (veja abaixo).
+- Temperatura e consumo do processador: AMD Ryzen e Intel, com o [PawnIO](https://pawnio.eu), que é opcional (veja abaixo).
 
 O que a placa ou o driver não informar não aparece no overlay. **AMD e Intel ainda não foram testadas em placas de verdade**: a leitura usa os mesmos dados do Gerenciador de Tarefas e o driver da AMD, e foi conferida numa RTX 5070 e com dados simulados. Se algo sair errado na sua, abra uma issue. Os visuais "NVIDIA" e "AMD" são só estilos e funcionam com qualquer placa.
 
@@ -57,11 +57,13 @@ Depois abra o `NovaHud.exe`. Para ele abrir com o Windows, ligue **Comportamento
 
 ### Temperatura e consumo do processador (opcional)
 
-1. Instale o driver [PawnIO](https://pawnio.eu).
-2. Em [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules/releases), baixe o módulo do seu processador: `AMDFamily17.bin` (Ryzen, testado com a versão 0.2.12) ou `IntelMSR.bin` (Intel).
-3. Coloque o arquivo em `C:\Program Files\NovaHud` e abra o NovaHud de novo.
+Instale o [PawnIO](https://pawnio.eu), um driver gratuito e de código aberto. O instalador e o menu do NovaHud (**O que mostrar**) têm um atalho para o site. Em processadores AMD Ryzen, é só isso: os valores aparecem em até 30 segundos.
 
-O módulo é de terceiros (LGPL-2.1) e não faz parte deste repositório. Alguns anti-cheats, como o da FACEIT, já bloquearam o PawnIO; se um jogo reclamar, desinstale o driver. O resto do NovaHud funciona sem ele.
+Em processadores Intel, baixe também o `IntelMSR.bin` em [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules/releases) e coloque em `C:\Program Files\NovaHud`.
+
+Se você joga na FACEIT, use o PawnIO 2.1.0 ou mais novo: as versões antigas impediam o anti-cheat de abrir.
+
+Para compilar com a leitura do Ryzen embutida, coloque o `AMDFamily17.bin` (versão 0.2.12) em `src` antes. O instalador da página de Releases já vem com ele.
 
 ## Atalhos
 
@@ -86,4 +88,4 @@ Projeto pessoal, sem vínculo com NVIDIA, AMD ou MSI. As marcas citadas pertence
 
 ## Licença
 
-[MIT](LICENSE). O módulo do PawnIO, baixado à parte, tem licença própria (LGPL-2.1).
+[MIT](LICENSE). O instalador leva o módulo `AMDFamily17.bin`, do projeto [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules/tree/0.2.12), sem mudanças e sob a [LGPL-2.1](src/PawnIO.Modules.txt).

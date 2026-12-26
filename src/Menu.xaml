@@ -156,7 +156,8 @@
 
         <StackPanel>
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE7F4;" Header="Placa de vídeo" AutomationProperties.HelpText="Uso, temperatura, consumo e clock"><CheckBox x:Name="Gpu"/></HeaderedContentControl>
-          <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE950;" Header="Processador" AutomationProperties.HelpText="Uso, temperatura, consumo e clock. Temperatura e consumo precisam do driver PawnIO"><CheckBox x:Name="Cpu"/></HeaderedContentControl>
+          <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE950;" Header="Processador" AutomationProperties.HelpText="Uso, temperatura, consumo e clock"><CheckBox x:Name="Cpu"/></HeaderedContentControl>
+          <HeaderedContentControl x:Name="DriverRow" Style="{StaticResource Card}" Tag="&#xE9CA;" Header="Temperatura do processador (opcional)" AutomationProperties.HelpText="Instale o PawnIO, gratuito, e ela aparece em até 30 segundos"><Button x:Name="Driver" Content="Site do PawnIO" MinWidth="150"/></HeaderedContentControl>
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xEEA0;" Header="Memória de vídeo (VRAM)"><CheckBox x:Name="Vram"/></HeaderedContentControl>
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xEEA0;" Header="Memória RAM"><CheckBox x:Name="Ram"/></HeaderedContentControl>
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE9D2;" Header="Gráfico de frametime" AutomationProperties.HelpText="Mostra as travadas conforme acontecem"><CheckBox x:Name="Graph"/></HeaderedContentControl>
@@ -204,7 +205,7 @@
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE765;" Header="Trocar o visual"><Button x:Name="KeyLook" MinWidth="150"/></HeaderedContentControl>
           <TextBlock x:Name="KeyNote" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="1,2,0,14"/>
           <TextBlock Style="{StaticResource Head}" Text="Sobre" Margin="1,8,0,8"/>
-          <HeaderedContentControl x:Name="About" Style="{StaticResource Card}" Tag="&#xE946;" AutomationProperties.HelpText="Criado por LucasArlen. Código aberto, licença MIT"><Button x:Name="Site" Content="Ver no GitHub" MinWidth="150"/></HeaderedContentControl>
+          <HeaderedContentControl x:Name="About" Style="{StaticResource Card}" Tag="&#xE946;" AutomationProperties.HelpText="Criado por LucasArlen. Código aberto, licença MIT"><StackPanel Orientation="Horizontal"><Button x:Name="License" Content="Licenças" MinWidth="100" Margin="0,0,8,0"/><Button x:Name="Site" Content="Ver no GitHub" MinWidth="130"/></StackPanel></HeaderedContentControl>
           <TextBlock Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="1,2,0,14"
                      Text="Temperatura do processador: PawnIO, de namazso. Projeto pessoal, sem vínculo com NVIDIA, AMD, Intel ou MSI."/>
         </StackPanel>
