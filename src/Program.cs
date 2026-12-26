@@ -93,18 +93,18 @@ namespace NovaHud
             Refresh();
         }
 
-        // Registra os atalhos escolhidos e diz quais o Windows aceitou: menu, mostrar, posição.
+        // Registra os atalhos escolhidos e diz quais o Windows aceitou: menu, mostrar, posição, visual.
         bool[] ApplyKeys()
         {
             PauseKeys();
-            int[] keys = { config.KeyMenu, config.KeyShow, config.KeyMove };
-            bool[] ok = new bool[3];
-            for (int i = 0; i < 3; i++)
+            int[] keys = { config.KeyMenu, config.KeyShow, config.KeyMove, config.KeyLook };
+            bool[] ok = new bool[keys.Length];
+            for (int i = 0; i < keys.Length; i++)
                 ok[i] = RegisterHotKey(hwnd, i + 1, 0x4000 | (uint)(keys[i] >> 8), (uint)(keys[i] & 255)); // 0x4000: segurar não repete
             return ok;
         }
 
-        void PauseKeys() { for (int i = 1; i <= 3; i++) UnregisterHotKey(hwnd, i); }
+        void PauseKeys() { for (int i = 1; i <= 4; i++) UnregisterHotKey(hwnd, i); }
 
         void Refresh()
         {
@@ -242,6 +242,13 @@ namespace NovaHud
             {
                 if (wp.ToInt32() == 2) userHidden = !userHidden;
                 else if (wp.ToInt32() == 1) OpenMenu();
+                else if (wp.ToInt32() == 4)
+                {
+                    config.NextLook();
+                    ApplyLook();
+                    profiles.Save();
+                    if (menuWindow != null) menuWindow.Sync();
+                }
                 else
                 {
                     int[] order = { 0, 4, 1, 2, 5, 3 }; // sentido horário
@@ -355,12 +362,11 @@ namespace NovaHud
             Item(menu.Items, "Só mostrar em jogos", config.OnlyInGames, delegate { config.OnlyInGames = !config.OnlyInGames; });
             menu.Items.Add(new Forms.ToolStripSeparator());
 
-            Forms.ToolStripMenuItem look = new Forms.ToolStripMenuItem("Visual");
+            Forms.ToolStripMenuItem look = new Forms.ToolStripMenuItem("Visual (" + Keys(config.KeyLook) + ")");
             string[] looks = { "Cápsula", "NVIDIA", "AMD", "Clássico", "Retrô" };
-            int[] ids = { 2, 3, 4, 1, 5 };
             for (int i = 0; i < looks.Length; i++)
             {
-                int n = ids[i];
+                int n = Settings.Looks[i];
                 Item(look.DropDownItems, looks[i], config.Look == n, delegate { config.SetLook(n); });
             }
             menu.Items.Add(look);

@@ -233,16 +233,16 @@ namespace NovaHud
 
         public Action PauseKeys;       // solta os atalhos, para a combinação chegar até aqui
         public Func<bool[]> ApplyKeys; // registra os de config e diz quais o Windows aceitou
-        static readonly string[] KeyNames = { "KeyMenu", "KeyShow", "KeyMove" };
+        static readonly string[] KeyNames = { "KeyMenu", "KeyShow", "KeyMove", "KeyLook" };
         int waiting = -1; // botão que espera uma combinação
 
-        int KeyOf(int i) { return i == 0 ? config.KeyMenu : i == 1 ? config.KeyShow : config.KeyMove; }
+        int KeyOf(int i) { return i == 0 ? config.KeyMenu : i == 1 ? config.KeyShow : i == 2 ? config.KeyMove : config.KeyLook; }
 
-        void SetKey(int i, int s) { if (i == 0) config.KeyMenu = s; else if (i == 1) config.KeyShow = s; else config.KeyMove = s; }
+        void SetKey(int i, int s) { if (i == 0) config.KeyMenu = s; else if (i == 1) config.KeyShow = s; else if (i == 2) config.KeyMove = s; else config.KeyLook = s; }
 
         void BuildKeys()
         {
-            for (int k = 0; k < 3; k++)
+            for (int k = 0; k < KeyNames.Length; k++)
             {
                 int i = k;
                 Button b = Get<Button>(KeyNames[i]);
@@ -281,7 +281,7 @@ namespace NovaHud
                 KeyNote("Use Ctrl, Alt ou Shift com uma tecla F, ou duas delas com outra tecla. Esc cancela.");
                 return;
             }
-            for (int j = 0; j < 3; j++)
+            for (int j = 0; j < KeyNames.Length; j++)
                 if (j != i && KeyOf(j) == s) { KeyNote(Shortcut.Text(s) + " já é outro atalho do NovaHud. Tente outra combinação."); return; }
             SetKey(i, s);
             if (ApplyKeys != null && !ApplyKeys()[i])
@@ -491,7 +491,7 @@ namespace NovaHud
             Get<UIElement>("ColorRow").IsEnabled = config.Look != 3 && config.Look != 4; // NVIDIA e AMD têm cor própria
             Get<UIElement>("TempRow").IsEnabled = config.Alert;
 
-            for (int i = 0; i < 3; i++) if (i != waiting) Get<Button>(KeyNames[i]).Content = Shortcut.Text(KeyOf(i));
+            for (int i = 0; i < KeyNames.Length; i++) if (i != waiting) Get<Button>(KeyNames[i]).Content = Shortcut.Text(KeyOf(i));
             System.Windows.Automation.AutomationProperties.SetHelpText(Get<UIElement>("CornerCard"),
                 "Lugares prontos. No jogo, " + Shortcut.Text(config.KeyMove) + " passa para o próximo");
 

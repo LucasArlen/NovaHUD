@@ -39,6 +39,7 @@ namespace NovaHud
             to.KeyMenu = from.KeyMenu;
             to.KeyShow = from.KeyShow;
             to.KeyMove = from.KeyMove;
+            to.KeyLook = from.KeyLook;
         }
 
         // Usa o perfil do jogo se existir; senão, o geral. Devolve true se algo mudou.

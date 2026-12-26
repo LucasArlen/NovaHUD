@@ -200,6 +200,7 @@
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE765;" Header="Abrir esta janela"><Button x:Name="KeyMenu" MinWidth="150"/></HeaderedContentControl>
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE765;" Header="Mostrar ou esconder o overlay"><Button x:Name="KeyShow" MinWidth="150"/></HeaderedContentControl>
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE765;" Header="Trocar a posição"><Button x:Name="KeyMove" MinWidth="150"/></HeaderedContentControl>
+          <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE765;" Header="Trocar o visual"><Button x:Name="KeyLook" MinWidth="150"/></HeaderedContentControl>
           <TextBlock x:Name="KeyNote" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="1,2,0,14"/>
         </StackPanel>
       </Grid>

@@ -52,11 +52,12 @@ O módulo é de terceiros (LGPL-2.1) e não faz parte deste repositório. Alguns
 
 | Atalho | Função |
 |---|---|
+| Ctrl+Alt+F8 | Troca o visual |
 | Ctrl+Alt+F9 | Abre o menu |
 | Ctrl+Alt+F10 | Mostra ou esconde o overlay |
 | Ctrl+Alt+F11 | Troca a posição |
 
-Os três podem ser trocados em **Comportamento → Atalhos do teclado**.
+Todos podem ser trocados em **Comportamento → Atalhos do teclado**.
 
 ## Testes
 

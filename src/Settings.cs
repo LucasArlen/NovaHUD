@@ -31,7 +31,7 @@ namespace NovaHud
         public bool Ram = true;
         public bool OnlyInGames = false;
         public bool Summary = true;       // abre o resumo quando o jogo fecha
-        public int KeyMenu = 0x378, KeyShow = 0x379, KeyMove = 0x37A; // atalhos (veja Shortcut): Ctrl+Alt+F9, F10 e F11
+        public int KeyMenu = 0x378, KeyShow = 0x379, KeyMove = 0x37A, KeyLook = 0x377; // atalhos (veja Shortcut): Ctrl+Alt+F9, F10, F11 e F8
 
         // Depois de instalado, há um só arquivo de configuração: o da pasta instalada.
         public static string FilePath = File.Exists(Startup.InstalledIni)
@@ -80,6 +80,10 @@ namespace NovaHud
             else if (!Capsule && was && Corner >= 4) Corner = Corner == 5 ? 3 : 0;
         }
 
+        public static readonly int[] Looks = { 2, 3, 4, 1, 5 }; // na ordem do menu
+
+        public void NextLook() { SetLook(Looks[(Array.IndexOf(Looks, Look) + 1) % Looks.Length]); }
+
         public void CopyFrom(Settings other)
         {
             foreach (FieldInfo f in typeof(Settings).GetFields(BindingFlags.Public | BindingFlags.Instance))
@@ -96,6 +100,7 @@ namespace NovaHud
             x.KeyMenu = KeyMenu;
             x.KeyShow = KeyShow;
             x.KeyMove = KeyMove;
+            x.KeyLook = KeyLook;
             return string.Join("\n", x.Lines()) == string.Join("\n", Lines());
         }
 
@@ -156,6 +161,7 @@ namespace NovaHud
             s.KeyMenu = Keys(kv, "atalho_menu", s.KeyMenu);
             s.KeyShow = Keys(kv, "atalho_mostrar", s.KeyShow);
             s.KeyMove = Keys(kv, "atalho_posicao", s.KeyMove);
+            s.KeyLook = Keys(kv, "atalho_visual", s.KeyLook);
             return s;
         }
 
@@ -196,7 +202,8 @@ namespace NovaHud
                     "resumo=" + (Summary ? 1 : 0),
                     "atalho_menu=" + KeyMenu,
                     "atalho_mostrar=" + KeyShow,
-                    "atalho_posicao=" + KeyMove
+                    "atalho_posicao=" + KeyMove,
+                    "atalho_visual=" + KeyLook
                 };
         }
 
