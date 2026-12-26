@@ -7,7 +7,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("NovaHud")]
 [assembly: AssemblyProduct("NovaHud")]
-[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.0.2.0")]
 
 namespace NovaHud
 {
