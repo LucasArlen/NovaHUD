@@ -1,0 +1,15 @@
+﻿using System; using System.Diagnostics; using System.IO; using System.Runtime.InteropServices; using System.Windows; using System.Windows.Controls; using System.Windows.Media; using System.Windows.Media.Imaging; using NovaHud;
+static class VisualTest {
+  static HudView Make(int look, int corner, bool stutter, double bg) {
+    HudView v = new HudView(); v.Config = new Settings(); v.Config.Look = look; v.Config.Corner = corner; v.Config.Background = bg; v.Config.Font = "NVIDIA Sans"; v.Status = "sem jogo em foco";
+    SensorData s = new SensorData(); s.HasGpu = true; s.GpuLoad = 98; s.GpuTemp = stutter ? 74 : 63; s.GpuWatts = 214; s.GpuMhz = 2790; s.VramUsed = stutter ? 11.7 : 8.2; s.VramTotal = 12; s.CpuLoad = 41; s.RamUsed = 18.4; s.RamTotal = 48; s.CpuGhz = 4.45; s.CpuName = "Ryzen 7 5800X"; s.GpuName = "RTX 5070"; v.Config.Full = look != 4; v.Limit = stutter ? "CPU ou jogo" : "GPU"; s.CoreLoad = 88; s.GpuFan = 46; s.GpuMemMhz = 14001; s.GpuPower = 86; if (!stutter || look == 2) { s.CpuTemp = 64; s.CpuWatts = 78; } v.Sensors = s;
+    Random r = new Random(4); FrameStats f = new FrameStats(); f.Fps = stutter ? 88 : 144; f.FrameMs = 1000 / f.Fps; f.Low1 = stutter ? 41 : 131; f.Total = 5000; f.Recent = new double[180]; for (int i = 0; i < 180; i++) { f.Recent[i] = f.FrameMs * (.93 + .14 * r.NextDouble()); if (stutter && i % 23 == 10) f.Recent[i] *= 3; } v.Frames = f; f.Low01 = 97; f.Latency = 21; if (look != 4) f.RealFps = f.Fps / 2.5;  if (stutter) v.Cause = Cause.Vram;
+    GameInfo g = new GameInfo(); g.Api = "DX12"; g.Resolution = "3440×1440"; g.Hz = 165; g.Techs.Add("RT"); g.Techs.Add("DLSS 5");  g.Techs.Add("FG"); g.Techs.Add("RR"); v.Game = g; return v; }
+  [STAThread] static void Main(string[] a) {
+    WrapPanel sp = new WrapPanel(); sp.Width = 1080; sp.Background = new SolidColorBrush(Color.FromRgb(60, 85, 60)); Color[] bg = { Color.FromRgb(60, 85, 60), Color.FromRgb(225, 230, 236), Color.FromRgb(24, 28, 40), Color.FromRgb(150, 120, 90), Color.FromRgb(70, 90, 120) };
+    HudView[] vs = { Make(2, 4, false, .6), Make(3, 0, false, .6), Make(4, 0, false, .6), Make(1, 0, false, .6), Make(5, 0, false, .6) };
+    foreach (HudView z in vs) { z.Config.Full = false; z.Sensors.CpuTemp = 64; z.Sensors.CpuWatts = 78; }
+    for (int i = 0; i < vs.Length; i++) { Border b = new Border(); b.Padding = new Thickness(16); vs[i].HorizontalAlignment = HorizontalAlignment.Center; vs[i].VerticalAlignment = VerticalAlignment.Top; b.Child = vs[i]; sp.Children.Add(b); }
+    sp.LayoutTransform = new ScaleTransform(1.3, 1.3); sp.Measure(new Size(5000, 5000)); sp.Arrange(new Rect(sp.DesiredSize)); sp.UpdateLayout(); foreach (HudView v in vs) Console.WriteLine("largura " + v.ActualWidth);
+    RenderTargetBitmap t = new RenderTargetBitmap((int)(sp.ActualWidth * 1.3), (int)(sp.ActualHeight * 1.3), 96, 96, PixelFormats.Pbgra32); t.Render(sp); PngBitmapEncoder e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(t)); using (FileStream o = File.Create(Path.Combine(a[0], "visuais.png"))) e.Save(o); }
+}

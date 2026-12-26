@@ -1,0 +1,60 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      TextElement.Foreground="{StaticResource TextMain}" TextElement.FontSize="14"
+      TextElement.FontFamily="Segoe UI Variable Text, Segoe UI" UseLayoutRounding="True">
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="260"/>
+    <ColumnDefinition Width="*"/>
+  </Grid.ColumnDefinitions>
+
+  <Grid Margin="12,10,6,10">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <TextBlock Style="{StaticResource Title}" FontSize="20" Margin="14,4,0,12" Text="Sessões"/>
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+      <StackPanel x:Name="List" Margin="0,0,6,0"/>
+    </ScrollViewer>
+  </Grid>
+
+  <TextBlock x:Name="Empty" Grid.Column="1" Foreground="{StaticResource Muted}" TextAlignment="Center"
+             HorizontalAlignment="Center" VerticalAlignment="Center" LineHeight="22" Visibility="Collapsed"
+             Text="Nenhuma sessão ainda.&#10;Jogue por mais de 1 minuto e feche o jogo para ver o resumo aqui."/>
+
+  <ScrollViewer x:Name="Body" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+    <StackPanel Margin="12,10,24,24">
+      <Border Style="{StaticResource Box}" CornerRadius="8" Padding="16">
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <Border x:Name="Ring" Width="224" Height="224"/>
+          <StackPanel Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center">
+            <TextBlock x:Name="Game" Style="{StaticResource Title}" FontSize="26" TextWrapping="Wrap"/>
+            <TextBlock x:Name="When" Foreground="{StaticResource Muted}" Margin="0,4,0,16"/>
+            <TextBlock Text="Anotação" Margin="0,0,0,6"/>
+            <TextBox x:Name="Note" MaxLength="40" HorizontalAlignment="Left" Width="260"
+                     ToolTip="Por exemplo: com mods, sem mods, ultra, DLSS" AutomationProperties.Name="Anotação"/>
+            <TextBlock x:Name="Story" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,14,0,0"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <StackPanel x:Name="WhyRow">
+        <TextBlock Style="{StaticResource Head}" Text="Por que travou (estimativa)"/>
+        <Border Style="{StaticResource Box}">
+          <StackPanel>
+            <Grid x:Name="Why"/>
+            <TextBlock x:Name="Tip" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <TextBlock Style="{StaticResource Head}" Text="Números da partida"/>
+      <StackPanel x:Name="CompareRow" Margin="1,0,0,10">
+        <TextBlock Foreground="{StaticResource Muted}" Margin="0,0,0,6" Text="Comparar com"/>
+        <Border Style="{StaticResource SegBox}"><WrapPanel x:Name="Others"/></Border>
+      </StackPanel>
+      <TextBlock x:Name="Alone" Foreground="{StaticResource Muted}" Margin="1,0,0,10"
+                 Text="Jogue este jogo de novo para comparar as duas sessões."/>
+      <Border Style="{StaticResource Box}" Padding="16,6"><Grid x:Name="Table"/></Border>
+      <Button x:Name="Delete" Content="Apagar esta sessão" HorizontalAlignment="Left" Margin="0,14,0,0"/>
+    </StackPanel>
+  </ScrollViewer>
+</Grid>

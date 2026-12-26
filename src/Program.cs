@@ -1,0 +1,502 @@
+﻿using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Forms = System.Windows.Forms;
+
+namespace NovaHud
+{
+    public class HudWindow : Window
+    {
+        readonly Settings config = Settings.Load();
+        readonly Profiles profiles;
+        readonly HudView view = new HudView();
+        readonly FrameTracer tracer = new FrameTracer();
+        readonly Sensors sensors = new Sensors();
+        readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Render);
+        readonly string logPath;
+        readonly uint ownPid = (uint)Process.GetCurrentProcess().Id;
+        Forms.NotifyIcon tray;
+        IntPtr hwnd;
+        uint profilePid; // última janela cujo perfil foi conferido
+        KeyValuePair<string, string> lastGame;
+        bool userHidden;
+        bool closing;
+        DateTime nextSlow, causeUntil, nextInfo;
+        uint infoPid;
+        readonly GameDetector detector = new GameDetector();
+        readonly Limiter limiter = new Limiter();
+        readonly ActivitySampler activity = new ActivitySampler();
+        bool readingInfo;
+        DateTime infoWanted, nextTechs;
+        int seconds;
+        MenuWindow menuWindow;
+        IntPtr lastWindow;
+        readonly SessionRecorder recorder = new SessionRecorder();
+        readonly SessionStore store = new SessionStore();
+        SessionWindow sessionWindow;
+
+        public HudWindow(string logPath)
+        {
+            this.logPath = logPath;
+            profiles = new Profiles(config);
+            Title = "NovaHud";
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            AllowsTransparency = true;
+            Background = null;
+            ShowInTaskbar = false;
+            ShowActivated = false;
+            Topmost = true;
+            IsHitTestVisible = false;
+            SizeToContent = SizeToContent.WidthAndHeight;
+            view.Config = config;
+            view.LayoutTransform = new ScaleTransform(config.Scale, config.Scale);
+            Content = view;
+        }
+
+        protected override void OnSourceInitialized(EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            hwnd = new WindowInteropHelper(this).Handle;
+            // Cliques atravessam, nunca recebe foco, fora do Alt+Tab.
+            SetWindowLong(hwnd, -20, GetWindowLong(hwnd, -20) | 0x20 | 0x80 | 0x08000000);
+            HwndSource.FromHwnd(hwnd).AddHook(Hook);
+            bool k1 = RegisterHotKey(hwnd, 1, 0x4003, 0x79); // Ctrl+Alt+F10
+            bool k3 = RegisterHotKey(hwnd, 3, 0x4003, 0x78); // Ctrl+Alt+F9
+            bool k2 = RegisterHotKey(hwnd, 2, 0x4003, 0x7A); // Ctrl+Alt+F11
+
+            tracer.Start();
+            if (tracer.Running) view.Status = "sem jogo em foco";
+            else view.Status = tracer.ErrorCode == 5 ? "requer admin" : "erro ETW " + tracer.ErrorCode;
+
+            recorder.Finished += OnSessionFinished;
+            recorder.Diagnosed += delegate(Cause c)
+            {
+                view.Cause = c;
+                causeUntil = DateTime.UtcNow.AddSeconds(3);
+                view.InvalidateMeasure();
+            };
+            BuildTray();
+            if (!k1 || !k2 || !k3)
+                tray.ShowBalloonTip(5000, "NovaHud", "Um atalho já está em uso por outro programa. Use o menu do ícone.",
+                    Forms.ToolTipIcon.Info);
+
+            timer.Tick += delegate { Refresh(); };
+            timer.Start();
+            Refresh();
+        }
+
+        void Refresh()
+        {
+            // Os gráficos da cápsula e das caixas se movem, então precisam de mais atualizações.
+            timer.Interval = TimeSpan.FromMilliseconds(config.Look == 1 || config.Look == 5 ? 250 : 100);
+            tracer.Flush();
+            IntPtr fg = GetForegroundWindow();
+            uint pid;
+            GetWindowThreadProcessId(fg, out pid);
+            // Com o menu em foco, continua medindo e acompanhando o jogo que estava aberto.
+            bool gameFocused = pid != ownPid;
+            if (pid == ownPid && lastWindow != IntPtr.Zero)
+            {
+                fg = lastWindow;
+                GetWindowThreadProcessId(fg, out pid);
+            }
+            else lastWindow = fg;
+
+            if (gameFocused && menuWindow == null && pid != 0 && pid != profilePid)
+            {
+                profilePid = pid;
+                if (profiles.Follow(ProcessName((int)pid))) ApplyLook();
+            }
+
+            view.Frames = pid == 0 ? null : tracer.Get((int)pid);
+            bool isGame = view.Frames != null && detector.IsGame(pid, fg, profiles.All);
+            if (gameFocused && isGame) recorder.Frames((int)pid, view.Frames, tracer, sensors);
+            if (view.Cause != null && DateTime.UtcNow > causeUntil)
+            {
+                view.Cause = null;
+                view.InvalidateMeasure();
+            }
+            if (pid != infoPid) { view.Limit = ""; limiter.Reset(); view.Game = null; infoPid = pid; nextInfo = DateTime.MinValue; }
+            if (view.Game != null && view.Game.Live && DateTime.UtcNow >= nextTechs)
+            {
+                nextTechs = DateTime.UtcNow.AddMilliseconds(100);
+                if (view.Game.SetActive(activity.Active((int)pid))) view.InvalidateMeasure();
+            }
+            bool wantInfo = config.Tech && isGame;
+            if (wantInfo) infoWanted = DateTime.UtcNow;
+            else if (activity.Running && !readingInfo && (DateTime.UtcNow - infoWanted).TotalSeconds > 30) activity.Stop();
+            if (wantInfo && !readingInfo && DateTime.UtcNow >= nextInfo)
+            {
+                readingInfo = true;
+                // A lista de módulos pode demorar, então é lida fora da thread do desenho.
+                nextInfo = DateTime.UtcNow.AddSeconds(3);
+                IntPtr window = fg;
+                uint target = pid;
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    GameInfo info = GameInfo.Read((int)target, window, activity);
+                    Dispatcher.BeginInvoke(new Action(delegate
+                    {
+                        readingInfo = false;
+                        if (target != infoPid) return;
+                        if (info.Live) info.SetActive(activity.Active((int)target));
+                        view.Game = info;
+                        view.InvalidateMeasure();
+                    }));
+                });
+            }
+            if (DateTime.UtcNow >= nextSlow)
+            {
+                nextSlow = DateTime.UtcNow.AddMilliseconds(950);
+                seconds++;
+                sensors.WantCpuTemp = isGame && config.Cpu;
+                view.Sensors = sensors.Read();
+                if (isGame && view.Sensors.HasGpu)
+                    view.Limit = limiter.Add(view.Frames.Fps, view.Sensors.GpuLoad, view.Game == null ? 0 : view.Game.Hz);
+                else { limiter.Reset(); view.Limit = ""; }
+                recorder.Second((int)pid, gameFocused, view.Sensors);
+                string exe, name;
+                if (recorder.IsGame((int)pid, out exe, out name)) lastGame = new KeyValuePair<string, string>(exe, name);
+                view.InvalidateMeasure();
+                tracer.ActivePids(); // também descarta processos encerrados
+                if (logPath != null) WriteLog((int)pid);
+            }
+
+            bool visible = !userHidden && !(menuWindow == null && config.OnlyInGames && tracer.Running && !isGame);
+            // Confere na janela de verdade: na abertura, o WPF a mostra depois da primeira passagem por aqui.
+            if (visible != IsWindowVisible(hwnd))
+            {
+                ShowWindow(hwnd, visible ? 8 : 0); // SW_SHOWNA / SW_HIDE
+            }
+            if (!visible) return;
+            view.InvalidateVisual();
+            Place(fg);
+        }
+
+        void Place(IntPtr fg)
+        {
+            MonitorInfo mi = new MonitorInfo();
+            mi.Size = Marshal.SizeOf(typeof(MonitorInfo));
+            if (!GetMonitorInfo(MonitorFromWindow(fg, 1), ref mi)) return;
+            Rect32 win, me;
+            Rect32 area = mi.Work;
+            if (GetWindowRect(fg, out win) && win.L <= mi.Monitor.L && win.T <= mi.Monitor.T &&
+                win.R >= mi.Monitor.R && win.B >= mi.Monitor.B) area = mi.Monitor;
+            if (!GetWindowRect(hwnd, out me)) return;
+            int w = me.R - me.L, h = me.B - me.T, gap = config.Margin;
+            int x = area.L + gap + (int)Math.Round((area.R - area.L - w - 2 * gap) * config.PosX / 100);
+            int y = area.T + gap + (int)Math.Round((area.B - area.T - h - 2 * gap) * config.PosY / 100);
+            // HWND_TOPMOST de novo a cada vez: alguns jogos se colocam por cima.
+            SetWindowPos(hwnd, new IntPtr(-1), x, y, 0, 0, 0x1 | 0x10);
+        }
+
+        void WriteLog(int fgPid)
+        {
+            using (StreamWriter w = new StreamWriter(logPath, true))
+            {
+                w.WriteLine("t={0} etw={1} err={2} foco={3}", seconds, tracer.Running, tracer.ErrorCode, fgPid);
+                foreach (int p in tracer.ActivePids())
+                {
+                    FrameStats f = tracer.Get(p);
+                    if (f != null) w.WriteLine("  pid={0} src={1} fps={2:0.0} low={3:0.0}", p, f.Source, f.Fps, f.Low1);
+                }
+            }
+        }
+
+        IntPtr Hook(IntPtr h, int msg, IntPtr wp, IntPtr lp, ref bool handled)
+        {
+            if (msg == 0x312)
+            {
+                if (wp.ToInt32() == 1) userHidden = !userHidden;
+                else if (wp.ToInt32() == 3) OpenMenu();
+                else
+                {
+                    int[] order = { 0, 4, 1, 2, 5, 3 }; // sentido horário
+                    // Movido à mão, vai primeiro para o lugar pronto mais próximo.
+                    config.Corner = config.Spot < 0 ? config.Corner : order[(Array.IndexOf(order, config.Corner) + 1) % order.Length];
+                    profiles.Save();
+                    if (menuWindow != null) menuWindow.Sync();
+                }
+                Refresh();
+                handled = true;
+            }
+            return IntPtr.Zero;
+        }
+
+        void OnSessionFinished(Session s)
+        {
+            store.Add(s);
+            if (closing || !config.Summary) return;
+            // Aparece sem roubar o foco de quem já abriu outra coisa.
+            OpenSessions(false);
+            sessionWindow.Show(s);
+        }
+
+        void OpenSessions(bool activate)
+        {
+            if (sessionWindow == null)
+            {
+                sessionWindow = new SessionWindow(store, config);
+                sessionWindow.ShowActivated = activate;
+                sessionWindow.Closed += delegate { sessionWindow = null; };
+                sessionWindow.Show();
+            }
+            if (sessionWindow.WindowState == WindowState.Minimized) sessionWindow.WindowState = WindowState.Normal;
+            if (activate) sessionWindow.Activate();
+        }
+
+        public void OpenMenu()
+        {
+            if (menuWindow == null)
+            {
+                menuWindow = new MenuWindow(config, profiles, KnownGames(), ApplyConfig);
+                menuWindow.OpenSessions = delegate { OpenSessions(true); };
+                menuWindow.Closed += delegate { menuWindow = null; profilePid = 0; };
+                menuWindow.Show();
+            }
+            if (menuWindow.WindowState == WindowState.Minimized) menuWindow.WindowState = WindowState.Normal;
+            menuWindow.Activate();
+        }
+
+        void ApplyConfig()
+        {
+            ApplyLook();
+            Refresh();
+        }
+
+        void ApplyLook()
+        {
+            view.LayoutTransform = new ScaleTransform(config.Scale, config.Scale);
+            view.InvalidateMeasure();
+        }
+
+        static string ProcessName(int pid)
+        {
+            try { using (Process p = Process.GetProcessById(pid)) return p.ProcessName; }
+            catch (ArgumentException) { return ""; }
+            catch (InvalidOperationException) { return ""; }
+        }
+
+        // Para o menu: o jogo atual, os que têm perfil e os jogados por último.
+        List<KeyValuePair<string, string>> KnownGames()
+        {
+            List<KeyValuePair<string, string>> all = new List<KeyValuePair<string, string>>();
+            if (lastGame.Key != null) all.Add(lastGame);
+            all.AddRange(profiles.All);
+            int recent = 0;
+            foreach (Session s in store.Items)
+                if (!all.Exists(delegate(KeyValuePair<string, string> g) { return string.Equals(g.Key, s.Exe, StringComparison.OrdinalIgnoreCase); })
+                    && recent++ < 4) all.Add(new KeyValuePair<string, string>(s.Exe, s.Name));
+            List<KeyValuePair<string, string>> unique = new List<KeyValuePair<string, string>>();
+            foreach (KeyValuePair<string, string> x in all)
+                if (!unique.Exists(delegate(KeyValuePair<string, string> g) { return string.Equals(g.Key, x.Key, StringComparison.OrdinalIgnoreCase); }))
+                    unique.Add(x);
+            return unique;
+        }
+
+        void BuildTray()
+        {
+            Forms.ContextMenuStrip menu = new Forms.ContextMenuStrip();
+            menu.Opening += delegate { FillMenu(menu); Theme.Style(menu); };
+            FillMenu(menu);
+
+            tray = new Forms.NotifyIcon();
+            tray.Icon = Theme.Icon();
+            tray.Text = "NovaHud";
+            tray.ContextMenuStrip = menu;
+            tray.DoubleClick += delegate { OpenMenu(); };
+            tray.Visible = true;
+        }
+
+        void FillMenu(Forms.ContextMenuStrip menu)
+        {
+            menu.Items.Clear();
+            menu.Items.Add("Personalizar... (Ctrl+Alt+F9)", null, delegate { OpenMenu(); });
+            menu.Items.Add("Sessões...", null, delegate { OpenSessions(true); });
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            Item(menu.Items, "Mostrar overlay (Ctrl+Alt+F10)", !userHidden, delegate { userHidden = !userHidden; });
+            Item(menu.Items, "Só mostrar em jogos", config.OnlyInGames, delegate { config.OnlyInGames = !config.OnlyInGames; });
+            menu.Items.Add(new Forms.ToolStripSeparator());
+
+            Forms.ToolStripMenuItem look = new Forms.ToolStripMenuItem("Visual");
+            string[] looks = { "Cápsula", "NVIDIA", "AMD", "Clássico", "Retrô" };
+            int[] ids = { 2, 3, 4, 1, 5 };
+            for (int i = 0; i < looks.Length; i++)
+            {
+                int n = ids[i];
+                Item(look.DropDownItems, looks[i], config.Look == n, delegate { config.SetLook(n); });
+            }
+            menu.Items.Add(look);
+
+            Forms.ToolStripMenuItem pos = new Forms.ToolStripMenuItem("Posição (Ctrl+Alt+F11)");
+            string[] names = { "Superior esquerdo", "Superior direito", "Inferior direito", "Inferior esquerdo", "Centro em cima", "Centro embaixo" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                int c = i;
+                Item(pos.DropDownItems, names[i], config.Spot == c, delegate { config.Corner = c; });
+            }
+            menu.Items.Add(pos);
+
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add("Sair", null, delegate { Close(); });
+        }
+
+        void Item(Forms.ToolStripItemCollection to, string text, bool on, Action act)
+        {
+            Forms.ToolStripMenuItem it = new Forms.ToolStripMenuItem(text);
+            it.Checked = on;
+            it.Click += delegate
+            {
+                act();
+                profiles.Save();
+                ApplyConfig();
+                if (menuWindow != null) menuWindow.Sync();
+            };
+            to.Add(it);
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            timer.Stop();
+            closing = true;
+            recorder.CloseAll(); // guarda a partida em andamento
+            UnregisterHotKey(hwnd, 1);
+            UnregisterHotKey(hwnd, 2);
+            UnregisterHotKey(hwnd, 3);
+            tray.Visible = false;
+            tray.Dispose();
+            tracer.Dispose();
+            activity.Dispose();
+            sensors.Dispose();
+            base.OnClosed(e);
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct Rect32 { public int L, T, R, B; }
+        [StructLayout(LayoutKind.Sequential)]
+        struct MonitorInfo { public int Size; public Rect32 Monitor, Work; public int Flags; }
+
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+        [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Rect32 r);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
+        [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MonitorInfo mi);
+        [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
+        [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
+    }
+
+    public static class Program
+    {
+        // --sem-admin   não pede elevação (fica sem FPS)
+        // --menu        já abre a janela de personalização
+        // --instalar    liga o início com o Windows e continua aberto
+        // --log ARQUIVO grava a cada segundo o FPS de todos os processos (diagnóstico)
+        // --teste PASTA usa os dados dessa pasta e aceita sessões de 5 s
+        // --segundos N  fecha sozinho depois de N segundos
+        [STAThread]
+        public static void Main(string[] args)
+        {
+            bool elevate = Array.IndexOf(args, "--sem-admin") < 0;
+            string log = Arg(args, "--log");
+            string secs = Arg(args, "--segundos");
+            string test = Arg(args, "--teste");
+            if (test != null)
+            {
+                Settings.FilePath = Path.Combine(test, "NovaHud.ini");
+                SessionRecorder.MinSeconds = 5;
+            }
+
+            bool admin = Startup.IsAdmin;
+            if (!admin && args.Length == 0 && Startup.RunViaTask()) return; // sem UAC
+            if (elevate && !admin)
+            {
+                try
+                {
+                    ProcessStartInfo psi = new ProcessStartInfo(typeof(Program).Assembly.Location);
+                    psi.UseShellExecute = true;
+                    psi.Verb = "runas";
+                    psi.Arguments = args.Length == 0 ? "" : "\"" + string.Join("\" \"", args) + "\"";
+                    Process.Start(psi);
+                    return;
+                }
+                catch (Win32Exception) { } // recusou o UAC: segue sem FPS
+            }
+
+            // Abrir de novo substitui a instância anterior.
+            Process self = Process.GetCurrentProcess();
+            foreach (Process old in Process.GetProcessesByName(self.ProcessName))
+            {
+                if (old.Id == self.Id) continue;
+                try { CloseInstance(old); }
+                catch (Win32Exception) { return; } // a outra é admin e esta não
+                catch (InvalidOperationException) { }
+            }
+
+            if (admin) Startup.UpdateInstalled();
+
+            bool first;
+            using (Mutex m = new Mutex(true, "NovaHudSingleInstance", out first))
+            {
+                if (!first) return;
+                Application app = new Application();
+                Theme.Apply(app);
+                app.ShutdownMode = ShutdownMode.OnMainWindowClose;
+                if (admin && Array.IndexOf(args, "--instalar") >= 0)
+                {
+                    string error = Startup.Enable(new Profiles(Settings.Load()));
+                    if (error != null) MessageBox.Show(error, "NovaHud");
+                }
+                HudWindow w = new HudWindow(log);
+                if (secs != null)
+                {
+                    DispatcherTimer t = new DispatcherTimer();
+                    t.Interval = TimeSpan.FromSeconds(int.Parse(secs));
+                    t.Tick += delegate { w.Close(); };
+                    t.Start();
+                }
+                if (Array.IndexOf(args, "--menu") >= 0) w.Loaded += delegate { w.OpenMenu(); };
+                app.Run(w);
+            }
+        }
+
+        // Pede para fechar normalmente, o que salva a sessão em andamento; só força se não responder.
+        static void CloseInstance(Process old)
+        {
+            IntPtr h = IntPtr.Zero;
+            while ((h = FindWindowEx(IntPtr.Zero, h, null, "NovaHud")) != IntPtr.Zero)
+            {
+                uint pid;
+                GetWindowThreadProcessId(h, out pid);
+                if (pid == old.Id) PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); // WM_CLOSE
+            }
+            if (old.WaitForExit(3000)) return;
+            old.Kill();
+            old.WaitForExit(3000);
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+
+        static string Arg(string[] args, string name)
+        {
+            int i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        }
+    }
+}

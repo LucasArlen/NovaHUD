@@ -1,0 +1,11 @@
+# Gerados pela compilação e pelo uso
+*.exe
+NovaHud.ini
+sessoes.txt
+perfis/
+
+# Cópias antigas
+antigos/
+
+# Módulo do PawnIO: baixe do repositório oficial (veja o README)
+src/AMDFamily17.bin
