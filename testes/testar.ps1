@@ -6,7 +6,7 @@ if (-not $Testes) { $Testes = Get-ChildItem $PSScriptRoot -Filter *Test.cs | For
 New-Item -ItemType Directory -Force $out | Out-Null
 Copy-Item "$PSScriptRoot\*.txt" $out # gravação do F1 25 usada pelo ActivityTest
 $common = @('/nologo', '/codepage:65001', '/platform:x64', "/lib:$fw\WPF", "/resource:$src\Menu.xaml,Menu.xaml",
-    "/resource:$src\Theme.xaml,Theme.xaml", "/resource:$src\Session.xaml,Session.xaml", '/r:WindowsBase.dll', '/r:PresentationCore.dll',
+    "/resource:$src\Theme.xaml,Theme.xaml", "/resource:$PSScriptRoot\..\instalador\Setup.xaml,Setup.xaml", "$PSScriptRoot\..\instalador\*.cs", "/resource:$src\Session.xaml,Session.xaml", '/r:WindowsBase.dll', '/r:PresentationCore.dll',
     '/r:PresentationFramework.dll', '/r:System.Xaml.dll', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', "$src\*.cs")
 $builds = foreach ($t in $Testes) {
     Remove-Item "$out\$t.exe", "$out\$t.out", "$out\$t.err" -ErrorAction SilentlyContinue

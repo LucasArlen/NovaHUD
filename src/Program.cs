@@ -137,7 +137,7 @@ namespace NovaHud
                 view.Cause = null;
                 view.InvalidateMeasure();
             }
-            if (pid != infoPid) { view.Limit = ""; limiter.Reset(); view.Game = null; infoPid = pid; nextInfo = DateTime.MinValue; }
+            if (pid != infoPid) { view.Limit = ""; view.hasLatency = false; limiter.Reset(); view.Game = null; infoPid = pid; nextInfo = DateTime.MinValue; }
             if (view.Game != null && view.Game.Live && DateTime.UtcNow >= nextTechs)
             {
                 nextTechs = DateTime.UtcNow.AddMilliseconds(100);
@@ -434,6 +434,7 @@ namespace NovaHud
     public static class Program
     {
         // --sem-admin   não pede elevação (fica sem FPS)
+        // --desinstalar remove o programa (usado por "Aplicativos instalados")
         // --menu        já abre a janela de personalização
         // --instalar    liga o início com o Windows e continua aberto
         // --log ARQUIVO grava a cada segundo o FPS de todos os processos (diagnóstico)
@@ -467,16 +468,15 @@ namespace NovaHud
                 }
                 catch (Win32Exception) { } // recusou o UAC: segue sem FPS
             }
+            if (Array.IndexOf(args, "--desinstalar") >= 0)
+            {
+                if (admin) Uninstall();
+                return;
+            }
 
             // Abrir de novo substitui a instância anterior.
-            Process self = Process.GetCurrentProcess();
-            foreach (Process old in Process.GetProcessesByName(self.ProcessName))
-            {
-                if (old.Id == self.Id) continue;
-                try { CloseInstance(old); }
-                catch (Win32Exception) { return; } // a outra é admin e esta não
-                catch (InvalidOperationException) { }
-            }
+            try { CloseOthers(Process.GetCurrentProcess().ProcessName); }
+            catch (Win32Exception) { return; } // a outra é admin e esta não
 
             if (admin) Startup.UpdateInstalled();
 
@@ -504,6 +504,30 @@ namespace NovaHud
                 if (Array.IndexOf(args, "--menu") >= 0) w.Loaded += delegate { w.OpenMenu(); };
                 app.Run(w);
             }
+        }
+
+        public static void CloseOthers(string name)
+        {
+            int self = Process.GetCurrentProcess().Id;
+            foreach (Process old in Process.GetProcessesByName(name))
+            {
+                if (old.Id == self) continue;
+                try { CloseInstance(old); }
+                catch (InvalidOperationException) { } // já tinha fechado
+            }
+        }
+
+        static void Uninstall()
+        {
+            MessageBoxResult r = MessageBox.Show("Apagar também suas configurações, perfis e sessões?\n\n" +
+                "Sim: remove tudo.\nNão: remove só o programa.\n\n" +
+                "Limites de FPS que você definiu ficam no driver da NVIDIA. Para tirá-los, cancele e use o menu do NovaHud antes.",
+                "Desinstalar o NovaHud", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
+            if (r == MessageBoxResult.Cancel) return;
+            CloseOthers("NovaHud");
+            string error = Installer.Uninstall(r == MessageBoxResult.Yes);
+            if (error == null) Installer.DeleteProgramLater();
+            MessageBox.Show(error == null ? "O NovaHud foi removido." : "Não consegui remover. " + error, "NovaHud");
         }
 
         // Pede para fechar normalmente, o que salva a sessão em andamento; só força se não responder.

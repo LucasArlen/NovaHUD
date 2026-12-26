@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Security;
@@ -12,12 +12,12 @@ namespace NovaHud
     // não pode ficar numa pasta que programas comuns consigam alterar.
     public static class Startup
     {
-        const string TaskName = "NovaHud";
-
-        static readonly string Folder =
+        // Os testes trocam estes dois para não tocar na instalação de verdade.
+        public static string TaskName = "NovaHud";
+        public static string Folder =
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "NovaHud");
-        public static readonly string InstalledExe = Path.Combine(Folder, "NovaHud.exe");
-        public static readonly string InstalledIni = Path.Combine(Folder, "NovaHud.ini");
+        public static string InstalledExe { get { return Path.Combine(Folder, "NovaHud.exe"); } }
+        public static string InstalledIni { get { return Path.Combine(Folder, "NovaHud.ini"); } }
 
         static string Self { get { return typeof(Startup).Assembly.Location; } }
 
@@ -49,7 +49,7 @@ namespace NovaHud
             catch (UnauthorizedAccessException e) { return e.Message; }
         }
 
-        static string CreateTask()
+        public static string CreateTask()
         {
             // O XML também fica na pasta protegida, nunca no Temp do usuário.
             string xml = Path.Combine(Folder, "tarefa.xml");
@@ -99,6 +99,7 @@ namespace NovaHud
         // Com admin: uma versão nova aberta de outra pasta atualiza a instalada.
         public static void UpdateInstalled()
         {
+            KeepModule();
             if (IsInstalledCopy || !File.Exists(InstalledExe) || !Enabled) return;
             try
             {
@@ -108,6 +109,20 @@ namespace NovaHud
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
+        }
+
+        // Guarda na pasta instalada o módulo de temperatura embutido na compilação: o do instalador vem sem ele.
+        static void KeepModule()
+        {
+            string file = Path.Combine(Folder, "AMDFamily17.bin");
+            if (!Directory.Exists(Folder) || File.Exists(file)) return;
+            using (Stream s = typeof(Startup).Assembly.GetManifestResourceStream("AMDFamily17.bin"))
+            {
+                if (s == null) return;
+                try { using (FileStream f = File.Create(file)) s.CopyTo(f); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
         }
 
         static bool Same(string a, string b)

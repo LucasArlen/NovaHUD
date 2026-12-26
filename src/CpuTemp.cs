@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -10,13 +10,15 @@ using Microsoft.Win32.SafeHandles;
 
 namespace NovaHud
 {
-    // Temperatura e consumo da CPU (AMD Ryzen) pelo driver PawnIO, que o usuário instala à parte.
+    // Temperatura e consumo da CPU (AMD Ryzen e Intel) pelo driver PawnIO, que o usuário instala à parte.
     // O NovaHud não instala nem carrega driver: sem o PawnIO, ou com outra CPU, o valor é 0 e não aparece.
-    // O módulo AMDFamily17.bin é o oficial e assinado (github.com/namazso/PawnIO.Modules, LGPL-2.1).
+    // Os módulos AMDFamily17.bin e IntelMSR.bin são os oficiais e assinados (github.com/namazso/PawnIO.Modules, LGPL-2.1).
+    // Ficam ao lado do .exe ou, no caso da AMD, embutidos nele na compilação; o PawnIO recusa os que não são assinados.
     public class CpuTemp : IDisposable
     {
         const uint LoadModule = 0xA1B22084, Execute = 0xA1B22104;
         const long Register = 0x00059800; // THM_TCON_CUR_TMP, só leitura
+        public bool Intel;
         SafeFileHandle device;
         readonly Mutex bus;
         DateTime nextTry = DateTime.MinValue;
@@ -57,12 +59,13 @@ namespace NovaHud
         {
             ulong unit, energy;
             if (lastTemp == 0) { Watts = 0; lastTime = 0; return; }
-            if (joules == 0 && Call("ioctl_read_msr", 0xC0010299, out unit)) joules = Math.Pow(0.5, (unit >> 8) & 31);
-            if (joules == 0 || !Call("ioctl_read_msr", 0xC001029B, out energy)) return;
+            if (joules == 0 && Call("ioctl_read_msr", Intel ? 0x606 : 0xC0010299, out unit)) joules = Math.Pow(0.5, (unit >> 8) & 31);
+            if (joules == 0 || !Call("ioctl_read_msr", Intel ? 0x611 : 0xC001029B, out energy)) return;
             long now = Stopwatch.GetTimestamp();
             double seconds = (now - lastTime) / (double)Stopwatch.Frequency;
             double w = unchecked((uint)energy - lastEnergy) * joules / seconds; // o contador de 32 bits dá a volta
-            Watts = lastTime != 0 && seconds < 10 && w > 0 && w < 600 ? w : 0;
+            if (lastTime == 0) Watts = 0;
+            else if (seconds < 10 && w > 0 && w < 600) Watts = w; // leitura estranha: fica o valor anterior
             lastEnergy = (uint)energy;
             lastTime = now;
         }
@@ -81,6 +84,13 @@ namespace NovaHud
         double ReadTemp(string cpuName)
         {
             if (bus == null || !Open()) return 0;
+            if (Intel)
+            {
+                ulong target, status;
+                if (Call("ioctl_read_msr", 0x1A2, out target) && Call("ioctl_read_msr", 0x1B1, out status)) return ConvertIntel(target, status);
+                Close();
+                return 0;
+            }
             bool mine;
             try { mine = bus.WaitOne(10); }
             catch (AbandonedMutexException) { mine = true; }
@@ -106,17 +116,33 @@ namespace NovaHud
             return raw != 0 && t > 5 && t < 125 ? t : 0;
         }
 
+        // A Intel informa quantos graus faltam para o limite do chip.
+        public static double ConvertIntel(ulong target, ulong status)
+        {
+            double t = (double)((target >> 16) & 0xFF) - (double)((status >> 16) & 0x7F);
+            return t > 5 && t < 125 ? t : 0;
+        }
+
+        static byte[] Module(string name)
+        {
+            string file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name);
+            try { if (File.Exists(file)) return File.ReadAllBytes(file); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            using (Stream s = typeof(CpuTemp).Assembly.GetManifestResourceStream(name))
+            {
+                if (s == null) return null;
+                using (MemoryStream m = new MemoryStream()) { s.CopyTo(m); return m.ToArray(); }
+            }
+        }
+
         bool Open()
         {
             if (device != null) return true;
             if (DateTime.UtcNow < nextTry) return false;
             nextTry = DateTime.UtcNow.AddSeconds(30);
-            byte[] module;
-            using (Stream s = typeof(CpuTemp).Assembly.GetManifestResourceStream("AMDFamily17.bin"))
-            {
-                if (s == null) return false;
-                using (MemoryStream m = new MemoryStream()) { s.CopyTo(m); module = m.ToArray(); }
-            }
+            byte[] module = Module(Intel ? "IntelMSR.bin" : "AMDFamily17.bin");
+            if (module == null) return false;
             SafeFileHandle h = CreateFileW(@"\\?\GLOBALROOT\Device\PawnIO", 0xC0000000, 3, IntPtr.Zero, 3, 0x80, IntPtr.Zero);
             uint got;
             if (h.IsInvalid || !DeviceIoControl(h, LoadModule, module, module.Length, null, 0, out got, IntPtr.Zero))

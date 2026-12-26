@@ -84,6 +84,7 @@ namespace NovaHud
             Check("OnlyGames", delegate(bool v) { config.OnlyInGames = v; });
             Check("Summary", delegate(bool v) { config.Summary = v; });
             Check("Alert", delegate(bool v) { config.Alert = v; });
+            Check("Why", delegate(bool v) { config.Why = v; });
 
             BuildCap();
             BuildKeys();
@@ -110,6 +111,9 @@ namespace NovaHud
                 int n = int.Parse((string)b.Tag);
                 b.Click += delegate { Preset(n); };
             }
+            Get<HeaderedContentControl>("About").Header = "NovaHud " + Installer.Version;
+            // Pelo Explorer, para o navegador não abrir como administrador junto com o NovaHud.
+            Get<Button>("Site").Click += delegate { System.Diagnostics.Process.Start("explorer.exe", Installer.Site).Dispose(); };
             Get<Button>("Sessions").Click += delegate { if (OpenSessions != null) OpenSessions(); };
             Get<Button>("Reset").Click += delegate { profiles.ResetActive(); DropCap(); Sync(); Changed(); if (ApplyKeys != null) ApplyKeys(); };
 
@@ -223,6 +227,7 @@ namespace NovaHud
             Get<CheckBox>("OnlyGames").IsChecked = config.OnlyInGames;
             Get<CheckBox>("Summary").IsChecked = config.Summary;
             Get<CheckBox>("Alert").IsChecked = config.Alert;
+            Get<CheckBox>("Why").IsChecked = config.Why;
             loading = false;
             UpdateUi();
             UpdateScope();
@@ -460,7 +465,7 @@ namespace NovaHud
                 {
                     if (ask != capAsk) return;
                     Get<UIElement>("CapRows").IsEnabled = s.Ok;
-                    ShowCap(s.Value, !s.Ok ? "O limite de FPS precisa de uma placa NVIDIA."
+                    ShowCap(s.Value, !s.Ok ? "O limite de FPS é só para placas NVIDIA. Nas AMD, use o Radeon Chill ou o FRTC, no Adrenalin."
                         : exe != "" && s.Own < 0 && s.Global > 0 ? "Seguindo o limite de todos os jogos." : "");
                 }));
             });
@@ -488,7 +493,7 @@ namespace NovaHud
             Get<TextBlock>("TempV").Text = config.AlertTemp + "°";
             Get<UIElement>("ShineRows").IsEnabled = config.Look >= 2 && config.Look <= 4;
             Get<UIElement>("Presets").IsEnabled = config.Look != 5;
-            Get<UIElement>("SlimRow").IsEnabled = config.Look == 3 || config.Look == 4; // os outros não têm duas colunas largas
+            Get<UIElement>("SlimRow").IsEnabled = config.Look == 1 || config.Look == 3 || config.Look == 4; // os outros não têm duas colunas
             Get<UIElement>("ColorRow").IsEnabled = config.Look != 3 && config.Look != 4; // NVIDIA e AMD têm cor própria
             Get<UIElement>("TempRow").IsEnabled = config.Alert;
 

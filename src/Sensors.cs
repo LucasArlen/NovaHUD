@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -12,11 +12,11 @@ namespace NovaHud
         public double GpuLoad, GpuTemp, GpuWatts, GpuMhz, VramUsed, VramTotal;
         public double CpuLoad, CpuGhz, RamUsed, RamTotal;
         public double CpuTemp, CpuWatts, CoreLoad;      // 0 = sem leitura; CoreLoad = núcleo mais ocupado
-        public double GpuFan = -1, GpuMemMhz, GpuPower; // GpuPower em % do limite de energia
+        public double GpuFan = -1, GpuFanRpm, GpuMemMhz, GpuPower; // GpuFan em %; GpuPower em % do limite de energia
         public string GpuName = "", CpuName = "";
     }
 
-    // GPU pela NVML (vem com o driver da NVIDIA); CPU e RAM pelas APIs do Windows.
+    // GPU pela NVML (vem com o driver da NVIDIA) ou, nas outras marcas, pelo Windows (GpuAny); CPU e RAM pelas APIs do Windows.
     // Nada aqui precisa de driver de kernel.
     public class Sensors : IDisposable
     {
@@ -24,6 +24,7 @@ namespace NovaHud
         readonly IntPtr gpu;
         readonly bool nvml;
         readonly bool gpuOk;
+        readonly GpuAny any; // só quando não há placa NVIDIA
         long lastIdle, lastTotal;
         long[] lastCores;
         readonly CpuTemp cpuTemp = new CpuTemp();
@@ -42,6 +43,7 @@ namespace NovaHud
             catch (DllNotFoundException) { }
             catch (EntryPointNotFoundException) { }
             ReadCpu();
+            if (!gpuOk) any = new GpuAny();
             if (gpuOk)
             {
                 StringBuilder n = new StringBuilder(96);
@@ -51,7 +53,8 @@ namespace NovaHud
                 if (k != null)
                 {
                     string n = Convert.ToString(k.GetValue("ProcessorNameString", ""));
-                    cpuName = Regex.Replace(n, @"AMD |Intel\(R\) |Core\(TM\) |\(R\)|\(TM\)| \d+-Core Processor| CPU.*| Processor", "").Trim();
+                    cpuName = ShortCpu(n);
+                    cpuTemp.Intel = Convert.ToString(k.GetValue("VendorIdentifier", "")) == "GenuineIntel";
                     baseMhz = Convert.ToDouble(k.GetValue("~MHz", 0));
                 }
             if (PdhOpenQueryW(null, IntPtr.Zero, out query) == 0)
@@ -59,6 +62,11 @@ namespace NovaHud
                 PdhAddEnglishCounterW(query, @"\Processor Information(_Total)\% Processor Performance", IntPtr.Zero, out counter);
                 PdhCollectQueryData(query);
             }
+        }
+
+        public static string ShortCpu(string n)
+        {
+            return Regex.Replace(n, @"\d+th Gen |AMD |Intel\(R\) |Core\(TM\) |\(R\)|\(TM\)| \d+-Core Processor| CPU.*| Processor| with Radeon.*| w/ Radeon.*", "").Trim();
         }
 
         double ReadGhz()
@@ -73,6 +81,8 @@ namespace NovaHud
         {
             SensorData d = new SensorData();
             d.HasGpu = gpuOk;
+            d.GpuName = gpuName;
+            if (any != null) any.Read(d);
             if (gpuOk)
             {
                 uint v;
@@ -97,7 +107,6 @@ namespace NovaHud
             if (WantCpuTemp) { d.CpuTemp = cpuTemp.Read(cpuName); d.CpuWatts = cpuTemp.Watts; }
             else cpuTemp.Close();
             d.CpuGhz = ReadGhz();
-            d.GpuName = gpuName;
             d.CpuName = cpuName;
             MemStatus s = new MemStatus();
             s.Length = (uint)Marshal.SizeOf(typeof(MemStatus));
@@ -115,7 +124,7 @@ namespace NovaHud
             MemStatus s = new MemStatus();
             s.Length = (uint)Marshal.SizeOf(typeof(MemStatus));
             d.RamFree = GlobalMemoryStatusEx(ref s) ? s.AvailPhys / (double)s.TotalPhys : 1;
-            if (!gpuOk) return;
+            if (any != null) { any.Quick(ref d); return; }
             Utilization u;
             Memory m = new Memory();
             m.Version = (uint)Marshal.SizeOf(typeof(Memory)) | (2u << 24);
@@ -160,6 +169,7 @@ namespace NovaHud
         {
             cpuTemp.Dispose();
             if (nvml) nvmlShutdown();
+            if (any != null) any.Dispose();
             if (query != IntPtr.Zero) PdhCloseQuery(query);
         }
 

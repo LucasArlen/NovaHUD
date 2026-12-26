@@ -56,7 +56,7 @@ namespace NovaHud
             }
             if (Config.Ram) list.Add(MemoryMoon("RAM", s.RamUsed, s.RamTotal));
             // A lua responsável pela última travada troca a legenda pela causa.
-            if (Config.Alert && Cause != null && Cause.Short != "")
+            if (Config.Why && Cause != null && Cause.Short != "")
                 foreach (Moon m in list)
                     if ((m.Label + " ").StartsWith(Cause.Moon + " ", StringComparison.Ordinal))
                     {
@@ -86,25 +86,11 @@ namespace NovaHud
 
         static readonly Color Flare = Color.FromRgb(0xFF, 0x5A, 0x3C);
 
-        // 0 = tudo bem, 1 = GPU muito quente ou travada agora há pouco (apaga em 1,5 s).
+        // Borda: 0 = tudo bem, 1 = GPU muito quente. Sobe devagar com a temperatura; travadas não a acendem.
         double Alert()
         {
-            double level = 0;
-            if (!Config.Alert) return 0;
-            if (Sensors != null && Sensors.HasGpu) level = Math.Max(0, Math.Min(1, (Sensors.GpuTemp - Config.AlertTemp) / 5));
-            if (Frames == null || Frames.Recent == null || Frames.Recent.Length < 30) return level;
-            double[] v = Frames.Recent;
-            double[] sorted = (double[])v.Clone();
-            Array.Sort(sorted);
-            double normal = Math.Max(0.01, sorted[sorted.Length / 2]), elapsed = 0;
-            for (int i = v.Length - 1; i >= 0 && elapsed < 1500; i--)
-            {
-                // Exige também 8 ms de atraso real, senão qualquer oscilação a 165 FPS acenderia.
-                if (v[i] - normal > 8)
-                    level = Math.Max(level, Math.Min(1, v[i] / normal - 1) * (1 - elapsed / 1500));
-                elapsed += v[i];
-            }
-            return level;
+            if (!Config.Alert || Sensors == null || !Sensors.HasGpu) return 0;
+            return Math.Max(0, Math.Min(1, (Sensors.GpuTemp - Config.AlertTemp) / 5));
         }
 
         // Frio = branco azulado, morno = dourado, quente = vermelho.
@@ -113,7 +99,7 @@ namespace NovaHud
             Color cold = Color.FromRgb(0xCF, 0xE4, 0xFF), warm = Color.FromRgb(0xFF, 0xC8, 0x5A),
                 hot = Color.FromRgb(0xFF, 0x4D, 0x38);
             if (Config.Accent > 0) return Accents[Config.Accent - 1];
-            if (Sensors == null || !Sensors.HasGpu) return warm;
+            if (Sensors == null || !Sensors.HasGpu || Sensors.GpuTemp <= 0) return warm;
             double t = Sensors.GpuTemp;
             return t < 68 ? Mix(cold, warm, (t - 48) / 20) : Mix(warm, hot, (t - 68) / 17);
         }
@@ -161,7 +147,7 @@ namespace NovaHud
                 Middle(dc, fps, fps.Length > 3 ? 36 : 46, White, o.X, o.Y - 32);
                 Middle(dc, Frames.RealFps > 0 ? BaseText() : One(Frames.FrameMs) + " ms", 13, White, o.X, o.Y + 17);
                 // Se a lua da causa estiver escondida, a causa aparece aqui.
-                bool inDisc = Config.Alert && Cause != null && Cause.Short != "" && !moons.Exists(delegate(Moon m) { return m.Alarm; });
+                bool inDisc = Config.Why && Cause != null && Cause.Short != "" && !moons.Exists(delegate(Moon m) { return m.Alarm; });
                 if (inDisc) Middle(dc, Cause.Short, 12, Hot, o.X, o.Y + 33);
                 else Middle(dc, LowText(), 12, Dim, o.X, o.Y + 33);
             }

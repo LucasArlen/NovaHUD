@@ -6,12 +6,14 @@ using System.Windows.Media;
 
 namespace NovaHud
 {
-    // Clássico: uma tabela com uma coluna para a placa de vídeo e outra para o processador.
+    // Clássico: uma tabela com uma coluna para a placa de vídeo e outra para o processador,
+    // ou, na coluna única, uma lista embaixo da outra.
     // Retrô: texto colorido solto sobre o jogo, como nos monitores de antigamente.
     // Os métodos de conteúdo recebem dc nulo para só medir a altura.
     public partial class HudView
     {
-        const double ClassicW = 288, Pad = 12, LabelCol = 68, TableRow = 19;
+        double ClassicW { get { return Config.Slim ? SlimW : 288; } }
+        const double Pad = 12, LabelCol = 68, TableRow = 19;
 
         // Selos das tecnologias divididos em linhas que cabem na largura.
         List<List<string>> ChipLines(double width)
@@ -38,15 +40,15 @@ namespace NovaHud
 
         double ClassicContent(DrawingContext dc)
         {
-            double w = ClassicW, right = w - Pad, y = Pad;
-            bool blamed = Config.Alert && Cause != null && Cause.Short != "";
-            double end = Label(dc, Frames == null ? "--" : N(Frames.Fps), Bold, 42, White, Pad - 1, y - 7, -1, 130);
+            double w = ClassicW, right = w - Pad, y = Pad, side = Config.Slim ? 62 : 90;
+            bool blamed = Config.Why && Cause != null && Cause.Short != "";
+            double end = Label(dc, Frames == null ? "--" : N(Frames.Fps), Bold, 42, White, Pad - 1, y - 7, -1, Config.Slim ? 77 : 130);
             Label(dc, "FPS", Regular, 12, Dim, end + 6, y + 22, -1, 40);
-            if (Frames == null) Label(dc, Status, Regular, 13, Dim, right, y + 21, 1, 130);
+            if (Frames == null) Label(dc, Status, Regular, 13, Dim, right, y + (Config.Slim ? 4 : 21), 1, Config.Slim ? 85 : 130);
             else
             {
-                Label(dc, Pace(), Regular, 13, White, right, y + 1, 1, 90);
-                Label(dc, blamed ? Cause.Short : LowText(), Regular, 13, blamed ? Hot : Dim, right, y + 21, 1, 90);
+                Label(dc, Pace(), Regular, 13, White, right, y + 1, 1, side);
+                Label(dc, blamed ? Cause.Short : LowText(), Regular, 13, blamed ? Hot : Dim, right, y + 21, 1, side);
             }
             y += 46;
             if (Config.Graph)
@@ -59,7 +61,29 @@ namespace NovaHud
 
             Color accent = CoronaColor();
             bool gpu = ShowGpu || ShowVram, cpu = Config.Cpu || Config.Ram;
-            if (gpu || cpu)
+            if (Config.Slim)
+            {
+                List<Stat> g = new List<Stat>(), c = new List<Stat>();
+                if (ShowGpu)
+                {
+                    g.Add(NewStat(N(s.GpuLoad) + "%", "Uso", Blamed("GPU")));
+                    if (s.GpuTemp > 0) g.Add(NewStat(N(s.GpuTemp) + "°", "Temp.", GpuHot));
+                    if (s.GpuWatts > 0) g.Add(NewStat(N(s.GpuWatts) + " W", "Consumo", false));
+                    if (s.GpuMhz > 0) g.Add(NewStat(N(s.GpuMhz) + " MHz", "Clock", false));
+                }
+                if (ShowVram) g.Add(Memory("VRAM", s.VramUsed, s.VramTotal));
+                if (Config.Cpu)
+                {
+                    c.Add(NewStat(N(s.CpuLoad) + "%", "Uso", Blamed("CPU")));
+                    if (s.CpuTemp > 0) c.Add(NewStat(N(s.CpuTemp) + "°", "Temp.", CpuHot));
+                    if (s.CpuWatts > 0) c.Add(NewStat(N(s.CpuWatts) + " W", "Consumo", false));
+                    if (s.CpuGhz > 0) c.Add(NewStat(Ghz(s.CpuGhz), "Clock", false));
+                }
+                if (Config.Ram) c.Add(Memory("RAM", s.RamUsed, s.RamTotal));
+                y = ClassicPart(dc, y, w, s.GpuName != "" ? s.GpuName : "GPU", accent, g);
+                y = ClassicPart(dc, y, w, s.CpuName != "" ? s.CpuName : "CPU", accent, c);
+            }
+            else if (gpu || cpu)
             {
                 double col = (w - 2 * Pad - LabelCol) / 2, gx = cpu ? right - col : right;
                 Brush name = new SolidColorBrush(accent);
@@ -70,11 +94,11 @@ namespace NovaHud
                 {
                     y = TableLine(dc, y, "Uso", gx, right, ShowGpu ? N(s.GpuLoad) + "%" : "", Blamed("GPU"),
                         Config.Cpu ? N(s.CpuLoad) + "%" : "", Blamed("CPU"));
-                    y = TableLine(dc, y, "Temp.", gx, right, ShowGpu ? N(s.GpuTemp) + "°" : "", s.GpuTemp >= Config.AlertTemp + 3,
-                        Config.Cpu && s.CpuTemp > 0 ? N(s.CpuTemp) + "°" : "", s.CpuTemp >= 90);
-                    y = TableLine(dc, y, "Consumo", gx, right, ShowGpu ? N(s.GpuWatts) + " W" : "", false,
+                    y = TableLine(dc, y, "Temp.", gx, right, ShowGpu && s.GpuTemp > 0 ? N(s.GpuTemp) + "°" : "", GpuHot,
+                        Config.Cpu && s.CpuTemp > 0 ? N(s.CpuTemp) + "°" : "", CpuHot);
+                    y = TableLine(dc, y, "Consumo", gx, right, ShowGpu && s.GpuWatts > 0 ? N(s.GpuWatts) + " W" : "", false,
                         Config.Cpu && s.CpuWatts > 0 ? N(s.CpuWatts) + " W" : "", false);
-                    y = TableLine(dc, y, "Clock", gx, right, ShowGpu ? N(s.GpuMhz) + " MHz" : "", false,
+                    y = TableLine(dc, y, "Clock", gx, right, ShowGpu && s.GpuMhz > 0 ? N(s.GpuMhz) + " MHz" : "", false,
                         Config.Cpu && s.CpuGhz > 0 ? Ghz(s.CpuGhz) : "", false);
                 }
                 y = TableLine(dc, y, "Memória", gx, right, ShowVram ? Gb(s.VramUsed, s.VramTotal) : "", Blamed("VRAM"),
@@ -82,6 +106,19 @@ namespace NovaHud
                 y += 5;
             }
             return BoxExtras(dc, Pad, y, w - 2 * Pad, accent) + 7;
+        }
+
+        double ClassicPart(DrawingContext dc, double y, double w, string name, Color accent, List<Stat> stats)
+        {
+            if (stats.Count == 0) return y;
+            Label(dc, name, Bold, 12.5, new SolidColorBrush(accent), Pad, y, -1, w - 2 * Pad);
+            y += TableRow;
+            foreach (Stat s in stats)
+            {
+                StatRow(dc, s, Pad, y, w - 2 * Pad);
+                y += SlimRow;
+            }
+            return y + 7;
         }
 
         // Linha sem nenhum valor não ocupa espaço.
@@ -150,9 +187,9 @@ namespace NovaHud
                 {
                     RetroLabel(dc, GpuTitle, green, x, y);
                     RetroValue(dc, N(s.GpuLoad), "%", green, numbers + RetroEnds[0], y, Blamed("GPU"));
-                    RetroValue(dc, N(s.GpuTemp), "°C", green, numbers + RetroEnds[1], y, s.GpuTemp >= Config.AlertTemp + 3);
-                    RetroValue(dc, N(s.GpuMhz), "MHz", green, numbers + RetroEnds[2], y, false);
-                    RetroValue(dc, N(s.GpuWatts), "W", green, numbers + RetroEnds[3], y, false);
+                    if (s.GpuTemp > 0) RetroValue(dc, N(s.GpuTemp), "°C", green, numbers + RetroEnds[1], y, GpuHot);
+                    if (s.GpuMhz > 0) RetroValue(dc, N(s.GpuMhz), "MHz", green, numbers + RetroEnds[2], y, false);
+                    if (s.GpuWatts > 0) RetroValue(dc, N(s.GpuWatts), "W", green, numbers + RetroEnds[3], y, false);
                     y += RetroRow;
                 }
                 if (ShowVram)
@@ -166,7 +203,7 @@ namespace NovaHud
                 {
                     RetroLabel(dc, CpuTitle, blue, x, y);
                     RetroValue(dc, N(s.CpuLoad), "%", blue, numbers + RetroEnds[0], y, Blamed("CPU"));
-                    if (s.CpuTemp > 0) RetroValue(dc, N(s.CpuTemp), "°C", blue, numbers + RetroEnds[1], y, s.CpuTemp >= 90);
+                    if (s.CpuTemp > 0) RetroValue(dc, N(s.CpuTemp), "°C", blue, numbers + RetroEnds[1], y, CpuHot);
                     if (s.CpuGhz > 0) RetroValue(dc, N(s.CpuGhz * 1000), "MHz", blue, numbers + RetroEnds[2], y, false);
                     if (s.CpuWatts > 0) RetroValue(dc, N(s.CpuWatts), "W", blue, numbers + RetroEnds[3], y, false);
                     y += RetroRow;
@@ -196,7 +233,7 @@ namespace NovaHud
                 y += RetroRow;
                 RetroLabel(dc, "1% low", gold, x, y);
                 RetroValue(dc, Frames.Low1 > 0 ? N(Frames.Low1) : "--", "FPS", gold, numbers + RetroEnds[1], y, false);
-                if (Config.Alert && Cause != null && Cause.Short != "")
+                if (Config.Why && Cause != null && Cause.Short != "")
                     Label(dc, Cause.Short, Bold, 14, Hot, numbers + RetroEnds[3], y + 1, 1, RetroNumbers - RetroEnds[1] - 8);
             }
             y += RetroRow;

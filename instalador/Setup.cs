@@ -1,0 +1,94 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+
+namespace NovaHud
+{
+    // Janela do instalador. O NovaHud.exe vai embutido neste programa.
+    public class Setup : Window
+    {
+        readonly FrameworkElement root;
+        bool done;
+
+        public Setup()
+        {
+            Title = "Instalar o NovaHud";
+            Icon = Theme.WindowIcon;
+            Width = 560;
+            SizeToContent = SizeToContent.Height;
+            ResizeMode = ResizeMode.NoResize;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            root = Theme.LoadLayout("Setup.xaml");
+            Content = root;
+            bool update = File.Exists(Startup.InstalledExe);
+            Get<Image>("Logo").Source = Theme.WindowIcon;
+            Get<TextBlock>("About").Text = "Versão " + Installer.Version + (update ? ". Suas configurações e sessões são mantidas." : "");
+            Get<Button>("Go").Content = update ? "Atualizar" : "Instalar";
+            Get<CheckBox>("Boot").IsChecked = !update || Startup.Enabled;
+            Get<CheckBox>("Desktop").IsChecked = Installer.HasDesktopLink;
+            Get<Button>("Go").Click += delegate { if (done) Finish(); else Install(); };
+        }
+
+        public T Get<T>(string name) where T : class { return (T)root.FindName(name); }
+
+        void Install()
+        {
+            bool boot = Get<CheckBox>("Boot").IsChecked == true, desktop = Get<CheckBox>("Desktop").IsChecked == true;
+            Get<UIElement>("Options").IsEnabled = Get<Button>("Go").IsEnabled = false;
+            Get<TextBlock>("State").Text = "Instalando...";
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string error;
+                try
+                {
+                    Program.CloseOthers("NovaHud");
+                    error = Installer.Install(Payload(), boot, desktop);
+                }
+                catch (System.ComponentModel.Win32Exception e) { error = e.Message; }
+                catch (InvalidOperationException e) { error = e.Message; }
+                Dispatcher.BeginInvoke(new Action(delegate { Show(error); }));
+            });
+        }
+
+        void Show(string error)
+        {
+            done = error == null;
+            Button go = Get<Button>("Go");
+            go.IsEnabled = true;
+            Get<UIElement>("Options").IsEnabled = !done;
+            go.Content = done ? "Abrir o NovaHud" : "Tentar de novo";
+            Get<TextBlock>("State").Text = done ? "Pronto! O NovaHud está no menu Iniciar." : "Não consegui instalar. " + error;
+        }
+
+        void Finish()
+        {
+            ProcessStartInfo psi = new ProcessStartInfo(Startup.InstalledExe, "--menu");
+            psi.UseShellExecute = false;
+            Process.Start(psi).Dispose();
+            Close();
+        }
+
+        public static byte[] Payload()
+        {
+            using (Stream s = typeof(Setup).Assembly.GetManifestResourceStream("NovaHud.exe"))
+            using (MemoryStream m = new MemoryStream()) { s.CopyTo(m); return m.ToArray(); }
+        }
+
+        protected override void OnSourceInitialized(EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            Theme.Frame(this);
+        }
+
+        [STAThread]
+        public static void Main()
+        {
+            Application app = new Application();
+            Theme.Apply(app);
+            app.Run(new Setup());
+        }
+    }
+}

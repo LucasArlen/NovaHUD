@@ -67,8 +67,13 @@ namespace NovaHud
             Color.FromRgb(0x6F, 0xE3, 0x8A), Color.FromRgb(0xB0, 0x8C, 0xFF), Color.FromRgb(0xFF, 0x7F, 0xC4) };
         public static readonly string[] AccentNames = { "Lua", "Âmbar", "Azul", "Verde", "Violeta", "Rosa" };
 
-        bool ShowVram { get { return Config.Vram && (Sensors == null || Sensors.HasGpu); } }
+        bool ShowVram { get { return Config.Vram && (Sensors == null || Sensors.HasGpu && Sensors.VramTotal > 0); } }
         bool ShowGpu { get { return Config.Gpu && (Sensors == null || Sensors.HasGpu); } }
+
+        // Acende num grau e só apaga dois ou três abaixo, para não ficar trocando de cor no limite.
+        bool gpuHot, cpuHot;
+        bool GpuHot { get { return gpuHot = Config.Alert && Sensors != null && Sensors.GpuTemp >= Config.AlertTemp + (gpuHot ? 1 : 3); } }
+        bool CpuHot { get { return cpuHot = Config.Alert && Sensors != null && Sensors.CpuTemp >= (cpuHot ? 87 : 90); } }
 
         protected override Size MeasureOverride(Size available)
         {

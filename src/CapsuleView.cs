@@ -20,7 +20,7 @@ namespace NovaHud
         class Cell
         {
             public string Value, Label, Part, Widest; // Widest reserva espaço para a caixa não tremer
-            public bool Hot, Alarm;
+            public bool Hot;
             public double Width;
         }
 
@@ -31,13 +31,9 @@ namespace NovaHud
         {
             Cell c = new Cell();
             c.Part = part; c.Value = value; c.Label = label; c.Widest = widest;
-            if (Config.Alert && Cause != null && Cause.Short != "" && Cause.Moon == part)
-            {
-                c.Label = Cause.Short;
-                c.Hot = c.Alarm = true;
-            }
+            c.Hot = Blamed(part);
             c.Width = Math.Max(Math.Max(Text(c.Value, Bold, 17, White).Width, Text(widest, Bold, 17, White).Width),
-                Text(c.Label, Regular, 11.5, White).Width);
+                Math.Max(Text(c.Label, Regular, 11.5, White).Width, Text("000 W", Regular, 11.5, White).Width));
             c.Width = Math.Ceiling(c.Width / 8) * 8;
             return c;
         }
@@ -54,20 +50,23 @@ namespace NovaHud
             {
                 Cell load = NewCell("GPU", N(s.GpuLoad) + "%", "GPU", "100%");
                 gpu.Add(load);
-                Cell temp = NewCell("", N(s.GpuTemp) + "°", N(s.GpuWatts) + " W", "100°");
-                temp.Hot = s.GpuTemp >= Config.AlertTemp + 3;
-                gpu.Add(temp);
+                if (s.GpuTemp > 0)
+                {
+                    Cell temp = NewCell("", N(s.GpuTemp) + "°", s.GpuWatts > 0 ? N(s.GpuWatts) + " W" : "GPU", "100°");
+                    temp.Hot = GpuHot;
+                    gpu.Add(temp);
+                }
             }
             if (ShowVram) gpu.Add(NewCell("VRAM", One(s.VramUsed), "VRAM " + N(s.VramTotal) + " GB", "00,0"));
             // Os dois lados seguem a mesma ordem: uso, temperatura, memória e clock.
-            if (ShowGpu) gpu.Add(Clock(N(s.GpuMhz), "0000", "MHz", s.GpuName));
+            if (ShowGpu && s.GpuMhz > 0) gpu.Add(Clock(N(s.GpuMhz), "0000", "MHz", s.GpuName));
             if (Config.Cpu)
             {
                 cpu.Add(NewCell("CPU", N(s.CpuLoad) + "%", "CPU", "100%"));
                 if (s.CpuTemp > 0)
                 {
                     Cell temp = NewCell("", N(s.CpuTemp) + "°", s.CpuWatts > 0 ? N(s.CpuWatts) + " W" : "CPU", "100°");
-                    temp.Hot = s.CpuTemp >= 90;
+                    temp.Hot = CpuHot;
                     cpu.Add(temp);
                 }
             }
@@ -88,19 +87,24 @@ namespace NovaHud
             return w;
         }
 
+        public bool hasLatency; // o jogo em foco já informou a latência
+
         // Linha do modo Completo. Só entra o que tem leitura.
         List<Cell> Details()
         {
             List<Cell> d = new List<Cell>();
             if (!Config.Full || Frames == null || Sensors == null) return d;
             SensorData s = Sensors;
-            if (Limit != "") Detail(d, "Gargalo", Limit, "");
-            if (Frames.Latency > 0) Detail(d, "Latência", N(Frames.Latency) + " ms", "00 ms");
-            if (Frames.Low01 > 0) Detail(d, "0,1% low", N(Frames.Low01), "000");
+            // Um valor que falta por um instante vira "--", para o overlay não mudar de tamanho no meio do jogo.
+            Detail(d, "Gargalo", Limit != "" ? Limit : "--", "limite FPS");
+            if (Frames.Latency > 0) hasLatency = true;
+            if (hasLatency) Detail(d, "Latência", Frames.Latency > 0 ? N(Frames.Latency) + " ms" : "--", "000 ms");
+            Detail(d, "0,1% low", Frames.Low01 > 0 ? N(Frames.Low01) : "--", "000");
             if (Config.Cpu && s.CoreLoad > 0) Detail(d, "Núcleo máx.", N(s.CoreLoad) + "%", "100%");
             if (ShowGpu)
             {
-                if (s.GpuFan >= 0) Detail(d, "Ventoinha", N(s.GpuFan) + "%", "00%");
+                if (s.GpuFan >= 0) Detail(d, "Ventoinha", N(s.GpuFan) + "%", "100%");
+                else if (s.GpuFanRpm > 0) Detail(d, "Ventoinha", N(s.GpuFanRpm) + " RPM", "0000 RPM");
                 if (s.GpuPower > 0) Detail(d, "Power limit", N(s.GpuPower) + "%", "100%");
             }
             if (ShowVram && s.GpuMemMhz > 0) Detail(d, ClockVram, N(s.GpuMemMhz) + " MHz", "00000 MHz");
@@ -199,7 +203,7 @@ namespace NovaHud
             byte fill = (byte)(Config.Background > 0 ? 60 + 130 * Config.Background : 0);
             dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(fill, 7, 8, 12)),
                 new Pen(new SolidColorBrush(Fade(accent, Frames == null ? 0.25 : 0.5 + 0.45 * lit)), 1.3), island);
-            Island(dc, o, left, right);
+            Island(dc, o);
 
             Spread(dc, left, o, wing, -1);
             Spread(dc, right, o, wing, 1);
@@ -208,7 +212,7 @@ namespace NovaHud
             if (details.Count > 0) DrawDetails(dc, details, new Point(o.X, o.Y + side * (first + (HasTray ? TrayH + TrayGap : 0))), accent);
         }
 
-        void Island(DrawingContext dc, Point o, List<Cell> left, List<Cell> right)
+        void Island(DrawingContext dc, Point o)
         {
             if (Frames == null)
             {
@@ -217,8 +221,7 @@ namespace NovaHud
                 return;
             }
             Middle(dc, N(Frames.Fps), 36, White, o.X, o.Y - 30);
-            Predicate<Cell> alarmed = delegate(Cell c) { return c.Alarm; };
-            bool here = Config.Alert && Cause != null && Cause.Short != "" && !left.Exists(alarmed) && !right.Exists(alarmed);
+            bool here = Config.Why && Cause != null && Cause.Short != "";
             FormattedText t = here ? Text(Cause.Short, Bold, 11.5, Hot)
                 : Text(Pace() + "   " + LowText(), Regular, 11.5, Soft);
             if (t.Width > IslandW - 28) t.SetFontSize(11.5 * fontScale * (IslandW - 28) / t.Width);
@@ -235,7 +238,7 @@ namespace NovaHud
             {
                 double slot = c.Width + CellGap + extra;
                 double cx = x + dir * slot / 2;
-                FormattedText v = Text(c.Value, Bold, 17, c.Hot ? Hot : White), l = Text(c.Label, Regular, 11.5, c.Alarm ? Hot : Soft);
+                FormattedText v = Text(c.Value, Bold, 17, c.Hot ? Hot : White), l = Text(c.Label, Regular, 11.5, Soft);
                 Put(dc, v, new Point(cx - v.Width / 2, o.Y - 20));
                 Put(dc, l, new Point(cx - l.Width / 2, o.Y + 1));
                 x += dir * slot;

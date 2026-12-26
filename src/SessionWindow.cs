@@ -291,7 +291,9 @@ namespace NovaHud
 
         static string Value(Metric m, Session s)
         {
-            return m.Get(s).ToString(m.Format, CultureInfo.CurrentCulture) + m.Unit;
+            double v = m.Get(s);
+            if (v == 0 && (m.Name.StartsWith("Temperatura") || m.Name.StartsWith("VRAM"))) return "—"; // a placa não informa
+            return v.ToString(m.Format, CultureInfo.CurrentCulture) + m.Unit;
         }
 
         static string Caption(Session s)

@@ -30,7 +30,7 @@ namespace NovaHud
             return Config.Slim ? NewStat(Gb(used, total), name, Blamed(name)) : NewStat(One(used) + " GB", name + " " + N(total) + " GB", Blamed(name));
         }
 
-        bool Blamed(string part) { return Config.Alert && Cause != null && Cause.Short != "" && Cause.Moon == part; }
+        bool Blamed(string part) { return Config.Why && Cause != null && Cause.Short != "" && Cause.Moon == part; }
 
         static string Ghz(double v) { return v.ToString("0.00", CultureInfo.CurrentCulture) + " GHz"; }
 
@@ -66,7 +66,7 @@ namespace NovaHud
             double w = BoxW, right = w - BoxPad, y = 10, side = Config.Slim ? 62 : 130;
             double end = Label(dc, Frames == null ? "--" : N(Frames.Fps), Bold, 44, White, BoxPad - 1, y - 6, -1, Config.Slim ? 77 : 140);
             Label(dc, "FPS", Regular, 12, Dim, end + 6, y + 25, -1, 40);
-            bool blamed = Config.Alert && Cause != null && Cause.Short != "";
+            bool blamed = Config.Why && Cause != null && Cause.Short != "";
             if (Frames == null) Label(dc, Status, Regular, 13, Dim, right, y + (Config.Slim ? 6 : 24), 1, Config.Slim ? 85 : 130);
             else
             {
@@ -88,11 +88,11 @@ namespace NovaHud
                 if (ShowGpu)
                 {
                     l.Add(NewStat(N(s.GpuLoad) + "%", "Uso", Blamed("GPU")));
-                    l.Add(NewStat(N(s.GpuTemp) + "°", "Temp.", s.GpuTemp >= Config.AlertTemp + 3));
-                    l.Add(NewStat(N(s.GpuWatts) + " W", "Consumo", false));
+                    if (s.GpuTemp > 0) l.Add(NewStat(N(s.GpuTemp) + "°", "Temp.", GpuHot));
+                    if (s.GpuWatts > 0) l.Add(NewStat(N(s.GpuWatts) + " W", "Consumo", false));
                 }
                 if (ShowVram) l.Add(Memory("VRAM", s.VramUsed, s.VramTotal));
-                y = NvidiaPart(dc, y, s.GpuName != "" ? s.GpuName : "GPU", ShowGpu ? N(s.GpuMhz) + " MHz" : "", s.GpuLoad, l, true);
+                y = NvidiaPart(dc, y, s.GpuName != "" ? s.GpuName : "GPU", ShowGpu && s.GpuMhz > 0 ? N(s.GpuMhz) + " MHz" : "", s.GpuLoad, l, true);
             }
             if (Config.Cpu || Config.Ram)
             {
@@ -100,7 +100,7 @@ namespace NovaHud
                 if (Config.Cpu)
                 {
                     l.Add(NewStat(N(s.CpuLoad) + "%", "Uso", Blamed("CPU")));
-                    if (s.CpuTemp > 0) l.Add(NewStat(N(s.CpuTemp) + "°", "Temp.", s.CpuTemp >= 90));
+                    if (s.CpuTemp > 0) l.Add(NewStat(N(s.CpuTemp) + "°", "Temp.", CpuHot));
                     if (s.CpuWatts > 0) l.Add(NewStat(N(s.CpuWatts) + " W", "Consumo", false));
                 }
                 if (Config.Ram) l.Add(Memory("RAM", s.RamUsed, s.RamTotal));
@@ -162,7 +162,7 @@ namespace NovaHud
             double w = BoxW, mid = w / 2, y = 10;
             bool slim = Config.Slim;
             Label(dc, Frames == null ? "--" : N(Frames.Fps), Bold, 44, White, mid, y - 5, 0, 100);
-            bool blamed = Config.Alert && Cause != null && Cause.Short != "";
+            bool blamed = Config.Why && Cause != null && Cause.Short != "";
             Label(dc, Frames == null ? Status : blamed ? Cause.Short : "FPS", Regular, 12, blamed && Frames != null ? Hot : Dim, mid, y + 42, 0, slim ? 170 : 190);
             if (Frames != null)
             {
@@ -188,7 +188,7 @@ namespace NovaHud
             if (cpu)
             {
                 List<Stat> l = new List<Stat>();
-                if (Config.Cpu && s.CpuTemp > 0) l.Add(NewStat(N(s.CpuTemp) + "°", "Temp.", s.CpuTemp >= 90));
+                if (Config.Cpu && s.CpuTemp > 0) l.Add(NewStat(N(s.CpuTemp) + "°", "Temp.", CpuHot));
                 if (Config.Cpu && s.CpuWatts > 0) l.Add(NewStat(N(s.CpuWatts) + " W", "Consumo", false));
                 if (Config.Cpu && s.CpuGhz > 0) l.Add(NewStat(Ghz(s.CpuGhz), "Clock", false));
                 if (Config.Ram) l.Add(NewStat(Gb(s.RamUsed, s.RamTotal), "RAM", Blamed("RAM")));
@@ -205,9 +205,9 @@ namespace NovaHud
                 List<Stat> l = new List<Stat>();
                 if (ShowGpu)
                 {
-                    l.Add(NewStat(N(s.GpuTemp) + "°", "Temp.", s.GpuTemp >= Config.AlertTemp + 3));
-                    l.Add(NewStat(N(s.GpuWatts) + " W", "Consumo", false));
-                    l.Add(NewStat(N(s.GpuMhz) + " MHz", "Clock", false));
+                    if (s.GpuTemp > 0) l.Add(NewStat(N(s.GpuTemp) + "°", "Temp.", GpuHot));
+                    if (s.GpuWatts > 0) l.Add(NewStat(N(s.GpuWatts) + " W", "Consumo", false));
+                    if (s.GpuMhz > 0) l.Add(NewStat(N(s.GpuMhz) + " MHz", "Clock", false));
                 }
                 if (ShowVram) l.Add(NewStat(Gb(s.VramUsed, s.VramTotal), "VRAM", Blamed("VRAM")));
                 y = Math.Max(y, AmdPart(dc, w - BoxPad - col, top, col, s.GpuName != "" ? s.GpuName : "GPU", ShowGpu, s.GpuLoad, Blamed("GPU"), l));
@@ -279,7 +279,8 @@ namespace NovaHud
             int slot = 0;
             foreach (Cell d in details)
             {
-                bool wide = Config.Slim || d.Width * 12 / 11.5 + 4 > col || (slot % 2 == 0 && d == details[details.Count - 1]);
+                // O Gargalo sempre divide a linha: o texto dele muda, e se for grande encolhe.
+                bool wide = Config.Slim || (d.Label != "Gargalo" && d.Width * 12 / 11.5 + 4 > col) || (slot % 2 == 0 && d == details[details.Count - 1]);
                 if (wide && slot % 2 == 1) { slot++; y += 18; }
                 double dx = x + (slot % 2) * (col + 24), dw = wide ? w : col;
                 double lw = Text(d.Label, Regular, 12, Soft).Width;

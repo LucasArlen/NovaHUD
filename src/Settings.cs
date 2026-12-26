@@ -17,12 +17,13 @@ namespace NovaHud
         public int Look = 2;              // 1 Clássico, 2 Cápsula, 3 NVIDIA, 4 AMD, 5 Retrô (0 = anel do resumo das sessões)
         public bool Tech = true;          // API, resolução, RT, DLSS...
         public bool Full = false;         // mostra também os detalhes extras
-        public bool Slim = false;         // caixas NVIDIA e AMD numa coluna só
+        public bool Slim = false;         // NVIDIA, AMD e Clássico numa coluna só
         public string Font = "Klavika"; // se não existir no PC, usa Bahnschrift
         public int Accent = 0;            // 0 = segue a temperatura; demais = HudView.Accents
         public double Glow = 0;           // brilho quando está tudo normal
         public double Flare = 1;          // reação do gráfico às travadas
-        public bool Alert = true;
+        public bool Alert = true;         // número vermelho com temperatura alta
+        public bool Why = false;          // mostra a causa da travada na hora; no resumo da partida ela sempre aparece
         public int AlertTemp = 80;
         public bool Graph = true;
         public bool Gpu = true;
@@ -150,6 +151,7 @@ namespace NovaHud
             s.Glow = Num(kv, "brilho", s.Glow, 0, 1);
             s.Flare = Num(kv, "labaredas", s.Flare, 0, 2);
             s.Alert = Flag(kv, "alerta", s.Alert);
+            s.Why = Flag(kv, "mostrar_causa", s.Why);
             s.AlertTemp = (int)Num(kv, "alerta_temp", s.AlertTemp, 60, 95);
             s.Graph = Flag(kv, "grafico", s.Graph);
             s.Gpu = Flag(kv, "gpu", s.Gpu);
@@ -192,6 +194,7 @@ namespace NovaHud
                     "brilho=" + Glow.ToString(c),
                     "labaredas=" + Flare.ToString(c),
                     "alerta=" + (Alert ? 1 : 0),
+                    "mostrar_causa=" + (Why ? 1 : 0),
                     "alerta_temp=" + AlertTemp,
                     "grafico=" + (Graph ? 1 : 0),
                     "gpu=" + (Gpu ? 1 : 0),

@@ -73,7 +73,7 @@
               <RadioButton Style="{StaticResource Seg}" Tag="5" Content="Retrô"/>
             </StackPanel></Border>
           </HeaderedContentControl>
-          <HeaderedContentControl x:Name="SlimRow" Style="{StaticResource Card}" Tag="&#xE90C;" Header="Coluna única" AutomationProperties.HelpText="Deixa as caixas NVIDIA e AMD mais estreitas"><CheckBox x:Name="Slim"/></HeaderedContentControl>
+          <HeaderedContentControl x:Name="SlimRow" Style="{StaticResource Card}" Tag="&#xE90C;" Header="Coluna única" AutomationProperties.HelpText="Deixa a caixa mais estreita e mais alta. Vale para NVIDIA, AMD e Clássico"><CheckBox x:Name="Slim"/></HeaderedContentControl>
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE771;" Header="Estilos prontos"
                                   AutomationProperties.HelpText="Mudam cor, fundo, brilho e reação às travadas">
             <StackPanel x:Name="Presets" Orientation="Horizontal">
@@ -188,7 +188,7 @@
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE81C;" Header="Resumo ao fechar o jogo" AutomationProperties.HelpText="FPS médio, travadas e a causa provável"><CheckBox x:Name="Summary"/></HeaderedContentControl>
           <StackPanel x:Name="AlertRows">
             <TextBlock Style="{StaticResource Head}" Text="Alertas"/>
-            <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE7BA;" Header="Avisar travada ou GPU quente"><CheckBox x:Name="Alert"/></HeaderedContentControl>
+            <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE7BA;" Header="Avisar temperatura alta" AutomationProperties.HelpText="O número fica vermelho enquanto estiver quente"><CheckBox x:Name="Alert"/></HeaderedContentControl>
             <HeaderedContentControl x:Name="TempRow" Style="{StaticResource Card}" Tag="&#xE9CA;" Header="Temperatura do aviso" AutomationProperties.HelpText="A partir de quantos graus a placa de vídeo é considerada quente">
               <StackPanel Orientation="Horizontal">
                 <TextBlock Style="{StaticResource Val}" x:Name="TempV"/>
@@ -196,12 +196,17 @@
               </StackPanel>
             </HeaderedContentControl>
           </StackPanel>
+          <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE9D9;" Header="Mostrar a causa das travadas durante o jogo" AutomationProperties.HelpText="Troca um texto por 3 segundos. Desligado, a causa fica só no resumo da partida"><CheckBox x:Name="Why"/></HeaderedContentControl>
           <TextBlock Style="{StaticResource Head}" Text="Atalhos do teclado"/>
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE765;" Header="Abrir esta janela"><Button x:Name="KeyMenu" MinWidth="150"/></HeaderedContentControl>
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE765;" Header="Mostrar ou esconder o overlay"><Button x:Name="KeyShow" MinWidth="150"/></HeaderedContentControl>
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE765;" Header="Trocar a posição"><Button x:Name="KeyMove" MinWidth="150"/></HeaderedContentControl>
           <HeaderedContentControl Style="{StaticResource Card}" Tag="&#xE765;" Header="Trocar o visual"><Button x:Name="KeyLook" MinWidth="150"/></HeaderedContentControl>
           <TextBlock x:Name="KeyNote" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="1,2,0,14"/>
+          <TextBlock Style="{StaticResource Head}" Text="Sobre" Margin="1,8,0,8"/>
+          <HeaderedContentControl x:Name="About" Style="{StaticResource Card}" Tag="&#xE946;" AutomationProperties.HelpText="Criado por LucasArlen. Código aberto, licença MIT"><Button x:Name="Site" Content="Ver no GitHub" MinWidth="150"/></HeaderedContentControl>
+          <TextBlock Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="1,2,0,14"
+                     Text="Temperatura do processador: PawnIO, de namazso. Projeto pessoal, sem vínculo com NVIDIA, AMD, Intel ou MSI."/>
         </StackPanel>
       </Grid>
     </ScrollViewer>
