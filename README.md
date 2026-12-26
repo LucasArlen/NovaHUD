@@ -63,3 +63,7 @@ powershell -ExecutionPolicy Bypass -File testes\testar.ps1
 ## Aviso
 
 Projeto pessoal, sem vínculo com NVIDIA, AMD ou MSI. As marcas citadas pertencem aos seus donos.
+
+## Licença
+
+[MIT](LICENSE). O módulo do PawnIO, baixado à parte, tem licença própria (LGPL-2.1).
