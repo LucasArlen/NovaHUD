@@ -267,6 +267,8 @@ namespace NovaHud
         {
             store.Add(s);
             if (closing || !config.Summary) return;
+            // Com outro jogo já na frente, o resumo não aparece por cima dele: fica em Sessões.
+            if (GameDetector.Playing(profiles.All)) return;
             // Aparece sem roubar o foco de quem já abriu outra coisa.
             OpenSessions(false);
             sessionWindow.Show(s);

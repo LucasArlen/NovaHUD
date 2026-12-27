@@ -22,7 +22,10 @@ namespace NovaHud
             "chrome", "msedge", "firefox", "opera", "brave", "vivaldi", "arc", "zen", "msedgewebview2",
             "discord", "spotify", "steam", "steamwebhelper", "claude", "code", "devenv", "obs64", "obs32",
             "vlc", "mpc-hc64", "mpc-be64", "mpv", "potplayermini64", "stremio", "whatsapp", "telegram", "teams", "ms-teams",
-            "slack", "zoom", "photoshop", "resolve", "blender", "aseprite", "parsecd", "moonlight", "mstsc", "powerpnt" };
+            "slack", "zoom", "photoshop", "resolve", "blender", "aseprite", "parsecd", "moonlight", "mstsc", "powerpnt",
+            // Quem abre jogos em tela cheia não é jogo; os que têm "launcher" no nome já saem em Excluded.
+            "NovaOrbit", "NovaPulse", "Playnite.FullscreenApp", "Playnite.DesktopApp", "LaunchBox", "BigBox", "Hydra", "Heroic",
+            "GalaxyClient", "EADesktop", "upc", "Battle.net", "XboxPcApp", "ES-DE", "EmulationStation", "RetroBat", "pegasus-fe" };
 
         uint pid;
         string path = "";
@@ -47,6 +50,15 @@ namespace NovaHud
             if (!FillsScreen(window)) return false;
             if (path != "") { seen.Add(path); known = true; }
             return true;
+        }
+
+        // Há um jogo na frente agora? Não guarda nada, para não influenciar o que está sendo medido.
+        public static bool Playing(IEnumerable<KeyValuePair<string, string>> profiles)
+        {
+            IntPtr w = GetForegroundWindow();
+            uint id;
+            GetWindowThreadProcessId(w, out id);
+            return w != IntPtr.Zero && new GameDetector().IsGame(id, w, profiles);
         }
 
         public static bool InLibrary(string path)
@@ -111,6 +123,8 @@ namespace NovaHud
         [StructLayout(LayoutKind.Sequential)] struct Rect32 { public int L, T, R, B; }
         [StructLayout(LayoutKind.Sequential)] struct MonitorInfo { public int Size; public Rect32 Monitor, Work; public int Flags; }
 
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Rect32 r);
         [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr h, int i);
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
