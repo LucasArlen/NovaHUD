@@ -111,11 +111,16 @@ namespace NovaHud
             return code == 0 ? null : "Não foi possível remover a tarefa (código " + code + ").";
         }
 
+        // Este programa é o instalado, ou uma cópia idêntica dele?
+        public static bool IsCurrent
+        {
+            get { return File.Exists(InstalledExe) && (IsInstalledCopy || Same(Self, InstalledExe)); }
+        }
+
         // Sem admin: abre pela tarefa, se a cópia instalada for igual a esta.
         public static bool RunViaTask()
         {
-            return File.Exists(InstalledExe) && (IsInstalledCopy || Same(Self, InstalledExe)) &&
-                Schtasks("/Run /TN " + TaskName) == 0;
+            return IsCurrent && Schtasks("/Run /TN " + TaskName) == 0;
         }
 
         // Com admin: uma versão nova aberta de outra pasta atualiza a instalada.

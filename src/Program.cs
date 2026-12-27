@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Threading;
 using System.Windows;
 using System.Windows.Interop;
@@ -444,6 +445,46 @@ namespace NovaHud
         [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
     }
 
+    // Uma campainha: quem abre o programa de novo pede ao que já está aberto que mostre o menu.
+    // O aberto roda como administrador, então a permissão tem de ser dada; ela só serve para tocar.
+    public class MenuCall : IDisposable
+    {
+        public static string Name = "NovaPulseMenu"; // os testes trocam
+        readonly EventWaitHandle bell;
+        readonly RegisteredWaitHandle wait;
+
+        public MenuCall(Action open)
+        {
+            EventWaitHandleSecurity who = new EventWaitHandleSecurity();
+            who.AddAccessRule(new EventWaitHandleAccessRule(System.Security.Principal.WindowsIdentity.GetCurrent().User,
+                EventWaitHandleRights.FullControl, AccessControlType.Allow));
+            bool made;
+            try { bell = new EventWaitHandle(false, EventResetMode.AutoReset, Name, out made, who); }
+            catch (UnauthorizedAccessException) { return; } // sem campainha, o resto funciona
+            wait = ThreadPool.RegisterWaitForSingleObject(bell, delegate { open(); }, null, -1, false);
+        }
+
+        // Toca, esperando até "ms" que alguém esteja lá para ouvir.
+        public static bool Ring(int ms)
+        {
+            for (int t = 0; ; t += 200)
+            {
+                try { using (EventWaitHandle b = EventWaitHandle.OpenExisting(Name, EventWaitHandleRights.Modify)) return b.Set(); }
+                catch (WaitHandleCannotBeOpenedException) { }
+                catch (UnauthorizedAccessException) { return false; }
+                if (t >= ms) return false;
+                Thread.Sleep(200);
+            }
+        }
+
+        public void Dispose()
+        {
+            if (bell == null) return;
+            wait.Unregister(null);
+            bell.Dispose();
+        }
+    }
+
     public static class Program
     {
         // --sem-admin   não pede elevação (fica sem FPS)
@@ -467,7 +508,12 @@ namespace NovaHud
             }
 
             bool admin = Startup.IsAdmin;
-            if (!admin && args.Length == 0 && Startup.RunViaTask()) return; // sem UAC
+            if (!admin && args.Length == 0 && Startup.IsCurrent)
+            {
+                // Quem clica no programa quer ver alguma coisa: o menu do que já está aberto ou do que vai abrir, sem UAC.
+                if (MenuCall.Ring(0)) return;
+                if (Startup.RunViaTask()) { MenuCall.Ring(15000); return; }
+            }
             if (elevate && !admin)
             {
                 try
@@ -514,8 +560,11 @@ namespace NovaHud
                     t.Tick += delegate { w.Close(); };
                     t.Start();
                 }
+                using (MenuCall call = new MenuCall(delegate { w.Dispatcher.BeginInvoke(new Action(w.OpenMenu)); }))
+                {
                 if (Array.IndexOf(args, "--menu") >= 0) w.Loaded += delegate { w.OpenMenu(); };
                 app.Run(w);
+                }
             }
         }
 
