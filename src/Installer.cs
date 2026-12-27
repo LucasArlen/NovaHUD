@@ -5,16 +5,16 @@ using System.Reflection;
 using System.Threading;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("NovaHud")]
-[assembly: AssemblyProduct("NovaHud")]
-[assembly: AssemblyVersion("1.0.2.0")]
+[assembly: AssemblyTitle("Nova Pulse")]
+[assembly: AssemblyProduct("Nova Pulse")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 namespace NovaHud
 {
     // Instala e remove o programa: pasta, atalhos, início com o Windows e a entrada em "Aplicativos instalados".
     public static class Installer
     {
-        const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\NovaHud";
+        const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\NovaPulse";
         // Os testes trocam estes três para não tocar no sistema.
         public static RegistryKey Root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         public static string MenuFolder = Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms);
@@ -23,8 +23,10 @@ namespace NovaHud
         public const string Site = "https://github.com/LucasArlen/NovaHUD";
         public static string Version { get { return typeof(Installer).Assembly.GetName().Version.ToString(3); } }
 
-        static string MenuLink { get { return Path.Combine(MenuFolder, "NovaHud.lnk"); } }
-        static string DesktopLink { get { return Path.Combine(DesktopFolder, "NovaHud.lnk"); } }
+        static string MenuLink { get { return Path.Combine(MenuFolder, "Nova Pulse.lnk"); } }
+        static string DesktopLink { get { return Path.Combine(DesktopFolder, "Nova Pulse.lnk"); } }
+        const string OldKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\NovaHud";
+        public static bool HasOldDesktopLink { get { return File.Exists(Path.Combine(DesktopFolder, "NovaHud.lnk")); } }
         public static bool HasDesktopLink { get { return File.Exists(DesktopLink); } }
 
         // Pelo Explorer, para o navegador não abrir como administrador.
@@ -36,13 +38,14 @@ namespace NovaHud
             try
             {
                 Directory.CreateDirectory(Startup.Folder);
+                Startup.CopyOld();
                 WriteProgram(program);
                 Link(MenuLink);
                 if (desktop) Link(DesktopLink);
                 else File.Delete(DesktopLink);
                 using (RegistryKey k = Root.CreateSubKey(UninstallKey))
                 {
-                    k.SetValue("DisplayName", "NovaHud");
+                    k.SetValue("DisplayName", "Nova Pulse");
                     k.SetValue("DisplayVersion", Version);
                     k.SetValue("Publisher", "LucasArlen");
                     k.SetValue("DisplayIcon", Startup.InstalledExe);
@@ -53,12 +56,48 @@ namespace NovaHud
                     k.SetValue("NoModify", 1, RegistryValueKind.DWord);
                     k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
                 }
-                if (boot) return Startup.CreateTask();
-                return Startup.Enabled ? Startup.Disable() : null;
+                string error = boot ? Startup.CreateTask() : Startup.Enabled ? Startup.Disable() : null;
+                if (error == null) RemoveOld();
+                return error;
             }
             catch (IOException e) { return e.Message; }
             catch (UnauthorizedAccessException e) { return e.Message; }
             catch (TargetInvocationException e) { return e.InnerException.Message; }
+        }
+
+        // Tira o NovaHud antigo. Um arquivo da pessoa só sai se já existir na pasta nova; se algo falhar, fica lá, sem atrapalhar.
+        public static void RemoveOld()
+        {
+            Startup.DisableOld();
+            try
+            {
+                File.Delete(Path.Combine(MenuFolder, "NovaHud.lnk"));
+                File.Delete(Path.Combine(DesktopFolder, "NovaHud.lnk"));
+                Root.DeleteSubKeyTree(OldKey, false);
+                if (!Directory.Exists(Startup.OldFolder)) return;
+                for (int i = 0; File.Exists(Startup.OldExe); i++)
+                {
+                    try { File.Delete(Startup.OldExe); }
+                    catch (IOException) { if (i == 10) throw; Thread.Sleep(300); }
+                    catch (UnauthorizedAccessException) { if (i == 10) throw; Thread.Sleep(300); }
+                }
+                if (File.Exists(Startup.InstalledIni)) File.Delete(Startup.OldIni);
+                foreach (string f in new string[] { "sessoes.txt", "AMDFamily17.bin", "IntelMSR.bin" }) Leave(f);
+                string profiles = Path.Combine(Startup.OldFolder, "perfis");
+                if (Directory.Exists(profiles))
+                {
+                    foreach (string f in Directory.GetFiles(profiles, "*.ini")) Leave(Path.Combine("perfis", Path.GetFileName(f)));
+                    if (Directory.GetFileSystemEntries(profiles).Length == 0) Directory.Delete(profiles);
+                }
+                if (Directory.GetFileSystemEntries(Startup.OldFolder).Length == 0) Directory.Delete(Startup.OldFolder);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        static void Leave(string file)
+        {
+            if (File.Exists(Path.Combine(Startup.Folder, file))) File.Delete(Path.Combine(Startup.OldFolder, file));
         }
 
         // O Windows pode demorar um instante para soltar o .exe que acabou de fechar.
@@ -85,7 +124,7 @@ namespace NovaHud
             l.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
         }
 
-        // Só apaga arquivos do próprio NovaHud, pelo nome; a pasta sai apenas se ficar vazia.
+        // Só apaga arquivos do próprio Nova Pulse, pelo nome; a pasta sai apenas se ficar vazia.
         public static string Uninstall(bool data)
         {
             try
@@ -99,7 +138,7 @@ namespace NovaHud
                 File.Delete(DesktopLink);
                 if (data)
                 {
-                    foreach (string f in new string[] { "NovaHud.ini", "sessoes.txt", "AMDFamily17.bin", "IntelMSR.bin" })
+                    foreach (string f in new string[] { "NovaPulse.ini", "sessoes.txt", "AMDFamily17.bin", "IntelMSR.bin" })
                         File.Delete(Path.Combine(Startup.Folder, f));
                     string profiles = Path.Combine(Startup.Folder, "perfis");
                     if (Directory.Exists(profiles))

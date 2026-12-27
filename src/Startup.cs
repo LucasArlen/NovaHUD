@@ -13,11 +13,19 @@ namespace NovaHud
     public static class Startup
     {
         // Os testes trocam estes dois para não tocar na instalação de verdade.
-        public static string TaskName = "NovaHud";
+        public static string TaskName = "NovaPulse";
         public static string Folder =
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Nova Pulse");
+        public static string InstalledExe { get { return Path.Combine(Folder, "NovaPulse.exe"); } }
+        public static string InstalledIni { get { return Path.Combine(Folder, "NovaPulse.ini"); } }
+
+        // Até a 1.0 ele se chamava NovaHud: quem atualiza traz tudo de lá.
+        public static string OldTaskName = "NovaHud";
+        public static string OldFolder =
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "NovaHud");
-        public static string InstalledExe { get { return Path.Combine(Folder, "NovaHud.exe"); } }
-        public static string InstalledIni { get { return Path.Combine(Folder, "NovaHud.ini"); } }
+        public static string OldExe { get { return Path.Combine(OldFolder, "NovaHud.exe"); } }
+        public static string OldIni { get { return Path.Combine(OldFolder, "NovaHud.ini"); } }
+        public static bool OldEnabled { get { return Schtasks("/Query /TN " + OldTaskName) == 0; } }
 
         static string Self { get { return typeof(Startup).Assembly.Location; } }
 
@@ -43,7 +51,9 @@ namespace NovaHud
                 CopyData(Path.GetDirectoryName(Settings.FilePath));
                 Settings.FilePath = InstalledIni;
                 profiles.SaveGeneral();
-                return CreateTask();
+                string error = CreateTask();
+                if (error == null) Installer.RemoveOld();
+                return error;
             }
             catch (IOException e) { return e.Message; }
             catch (UnauthorizedAccessException e) { return e.Message; }
@@ -71,6 +81,8 @@ namespace NovaHud
         static void CopyData(string from)
         {
             if (string.Equals(from, Folder, StringComparison.OrdinalIgnoreCase)) return;
+            foreach (string f in new string[] { "AMDFamily17.bin", "IntelMSR.bin" })
+                if (File.Exists(Path.Combine(from, f)) && !File.Exists(Path.Combine(Folder, f))) File.Copy(Path.Combine(from, f), Path.Combine(Folder, f));
             string sessions = Path.Combine(from, "sessoes.txt"), profiles = Path.Combine(from, "perfis");
             if (File.Exists(sessions) && !File.Exists(Path.Combine(Folder, "sessoes.txt")))
                 File.Copy(sessions, Path.Combine(Folder, "sessoes.txt"));
@@ -82,6 +94,16 @@ namespace NovaHud
                 if (!File.Exists(to)) File.Copy(f, to);
             }
         }
+
+        // Do NovaHud instalado. Só copia: o que é antigo sai depois que tudo deu certo.
+        public static void CopyOld()
+        {
+            if (!Directory.Exists(OldFolder)) return;
+            if (File.Exists(OldIni) && !File.Exists(InstalledIni)) File.Copy(OldIni, InstalledIni);
+            CopyData(OldFolder);
+        }
+
+        public static void DisableOld() { if (OldEnabled) Schtasks("/Delete /F /TN " + OldTaskName); }
 
         public static string Disable()
         {
@@ -128,7 +150,7 @@ namespace NovaHud
             string sid = WindowsIdentity.GetCurrent().User.Value;
             return "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n" +
                 "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\n" +
-                "<RegistrationInfo><Description>Abre o overlay NovaHud ao entrar no Windows.</Description></RegistrationInfo>\n" +
+                "<RegistrationInfo><Description>Abre o overlay Nova Pulse ao entrar no Windows.</Description></RegistrationInfo>\n" +
                 "<Triggers><LogonTrigger><Enabled>true</Enabled><UserId>" + sid + "</UserId><Delay>PT5S</Delay></LogonTrigger></Triggers>\n" +
                 "<Principals><Principal id=\"Author\"><UserId>" + sid + "</UserId>" +
                 "<LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>\n" +

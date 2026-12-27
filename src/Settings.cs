@@ -37,7 +37,17 @@ namespace NovaHud
         // Depois de instalado, há um só arquivo de configuração: o da pasta instalada.
         public static string FilePath = File.Exists(Startup.InstalledIni)
             ? Startup.InstalledIni
-            : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "NovaHud.ini");
+            : File.Exists(Startup.OldIni) ? Startup.OldIni // o NovaHud ainda instalado: usa os ajustes dele
+            : Local();
+
+        static string Local()
+        {
+            string now = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "NovaPulse.ini"), old = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "NovaHud.ini");
+            try { if (File.Exists(old) && !File.Exists(now)) File.Move(old, now); }
+            catch (IOException) { return old; }
+            catch (UnauthorizedAccessException) { return old; }
+            return now;
+        }
 
         public bool Eclipse { get { return Look == 0; } set { Look = value ? 0 : 1; } }
         public bool Capsule { get { return Look == 2; } }

@@ -20,41 +20,59 @@
              Text="Nenhuma sessão ainda.&#10;Jogue por mais de 1 minuto e feche o jogo para ver o resumo aqui."/>
 
   <ScrollViewer x:Name="Body" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
-    <StackPanel Margin="12,10,24,24">
-      <Border Style="{StaticResource Box}" CornerRadius="8" Padding="16">
-        <Grid>
-          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <Border x:Name="Ring" Width="224" Height="224"/>
-          <StackPanel Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center">
-            <TextBlock x:Name="Game" Style="{StaticResource Title}" FontSize="26" TextWrapping="Wrap"/>
-            <TextBlock x:Name="When" Foreground="{StaticResource Muted}" Margin="0,4,0,16"/>
-            <TextBlock Text="Anotação" Margin="0,0,0,6"/>
-            <TextBox x:Name="Note" MaxLength="40" HorizontalAlignment="Left" Width="260"
-                     ToolTip="Por exemplo: com mods, sem mods, ultra, DLSS" AutomationProperties.Name="Anotação"/>
-            <TextBlock x:Name="Story" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,14,0,0"/>
-          </StackPanel>
-        </Grid>
-      </Border>
+    <StackPanel Margin="20,10,28,24">
+      <TextBlock x:Name="Game" Foreground="{StaticResource Muted}" FontSize="16" TextTrimming="CharacterEllipsis"/>
+      <TextBlock x:Name="Verdict" Style="{StaticResource Title}" FontSize="26" TextWrapping="Wrap" Margin="0,2,0,0"/>
+      <TextBlock x:Name="When" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+
+      <Grid Margin="0,26,0,0">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0">
+          <TextBlock x:Name="Fps" Style="{StaticResource Title}" FontSize="38" Foreground="{StaticResource Accent}"/>
+          <TextBlock x:Name="FpsT" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,16,0"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1">
+          <TextBlock x:Name="Low" Style="{StaticResource Title}" FontSize="38"/>
+          <TextBlock x:Name="LowT" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,16,0"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2">
+          <TextBlock x:Name="Stops" Style="{StaticResource Title}" FontSize="38"/>
+          <TextBlock x:Name="StopsT" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,16,0"/>
+        </StackPanel>
+      </Grid>
+
+      <StackPanel x:Name="TimeRow">
+        <TextBlock Style="{StaticResource Head}" Text="Ao longo da partida" Margin="0,28,0,2"/>
+        <TextBlock x:Name="TimeNote" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,0,0,6"/>
+        <Border x:Name="Time" Height="118"/>
+      </StackPanel>
 
       <StackPanel x:Name="WhyRow">
-        <TextBlock Style="{StaticResource Head}" Text="Por que travou (estimativa)"/>
-        <Border Style="{StaticResource Box}">
-          <StackPanel>
-            <Grid x:Name="Why"/>
-            <TextBlock x:Name="Tip" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
-          </StackPanel>
-        </Border>
+        <TextBlock Style="{StaticResource Head}" Text="O que mais atrapalhou (estimativa)" Margin="0,24,0,8"/>
+        <Grid x:Name="Why"/>
+        <TextBlock x:Name="Tip" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
       </StackPanel>
 
-      <TextBlock Style="{StaticResource Head}" Text="Números da partida"/>
-      <StackPanel x:Name="CompareRow" Margin="1,0,0,10">
-        <TextBlock Foreground="{StaticResource Muted}" Margin="0,0,0,6" Text="Comparar com"/>
-        <Border Style="{StaticResource SegBox}" Margin="-14,0,0,0"><WrapPanel x:Name="Others"/></Border>
+      <StackPanel x:Name="CompareRow">
+        <TextBlock Style="{StaticResource Head}" Text="Comparada com outra partida" Margin="0,24,0,2"/>
+        <Border Style="{StaticResource SegBox}" Margin="-14,0,0,4"><WrapPanel x:Name="Others"/></Border>
+        <Grid x:Name="Short"/>
       </StackPanel>
-      <TextBlock x:Name="Alone" Foreground="{StaticResource Muted}" Margin="1,0,0,10"
-                 Text="Jogue este jogo de novo para comparar as duas sessões."/>
-      <Border Style="{StaticResource Box}" Padding="16,6"><Grid x:Name="Table"/></Border>
-      <Button x:Name="Delete" Content="Apagar esta sessão" HorizontalAlignment="Left" Margin="0,14,0,0"/>
+      <TextBlock x:Name="Alone" Foreground="{StaticResource Muted}" Margin="0,24,0,0"
+                 Text="Jogue este jogo de novo para comparar as duas partidas."/>
+
+      <Grid x:Name="Table" Visibility="Collapsed" Margin="0,18,0,0"/>
+      <Grid Margin="0,22,0,0">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Anotação" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+          <TextBox x:Name="Note" MaxLength="40" Width="240" VerticalAlignment="Center"
+                   ToolTip="Por exemplo: com mods, sem mods, ultra, DLSS" AutomationProperties.Name="Anotação"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button x:Name="More" Content="Mais números" Margin="0,0,8,0"/>
+          <Button x:Name="Delete" Content="Apagar"/>
+        </StackPanel>
+      </Grid>
     </StackPanel>
   </ScrollViewer>
 </Grid>

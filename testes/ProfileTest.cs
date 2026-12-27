@@ -7,7 +7,7 @@ static class ProfileTest {
   static void Click(ButtonBase b) { b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); }
   static void Scope(MenuWindow w, string exe) { ComboBox q = w.Get<ComboBox>("ScopeBox"); foreach (ComboBoxItem r in q.Items) if ((string)r.Tag == exe) q.SelectedItem = r; }
   [STAThread] static int Main(string[] a) {
-    string dir = Path.Combine(a[0], "perfil_teste"); if (Directory.Exists(dir)) Directory.Delete(dir, true); Directory.CreateDirectory(dir); Settings.FilePath = Path.Combine(dir, "NovaHud.ini");
+    string dir = Path.Combine(a[0], "perfil_teste"); if (Directory.Exists(dir)) Directory.Delete(dir, true); Directory.CreateDirectory(dir); Settings.FilePath = Path.Combine(dir, "NovaPulse.ini");
     Application app = new Application(); app.ShutdownMode = ShutdownMode.OnExplicitShutdown; Theme.Apply(app);
     Settings c = Settings.Load(); Profiles p = new Profiles(c); List<KeyValuePair<string,string>> games = new List<KeyValuePair<string,string>>(); games.Add(new KeyValuePair<string,string>("silk", "Hollow Knight Silksong")); games.Add(new KeyValuePair<string,string>("elden", "Elden Ring"));
     MenuWindow w = new MenuWindow(c, p, games, delegate { }); w.ShowActivated = false; w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -5000; w.Top = 0; w.Show();

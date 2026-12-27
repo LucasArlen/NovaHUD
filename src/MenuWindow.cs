@@ -102,7 +102,7 @@ namespace NovaHud
                 string error = boot.IsChecked == true ? Startup.Enable(profiles) : Startup.Disable();
                 if (error == null) return;
                 boot.IsChecked = Startup.Enabled;
-                MessageBox.Show(this, "Não consegui mudar o início com o Windows.\n\n" + error, "NovaHud",
+                MessageBox.Show(this, "Não consegui mudar o início com o Windows.\n\n" + error, "Nova Pulse",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             };
 
@@ -111,7 +111,7 @@ namespace NovaHud
                 int n = int.Parse((string)b.Tag);
                 b.Click += delegate { Preset(n); };
             }
-            Get<HeaderedContentControl>("About").Header = "NovaHud " + Installer.Version;
+            Get<HeaderedContentControl>("About").Header = "Nova Pulse " + Installer.Version;
             Get<Button>("Site").Click += delegate { Installer.OpenSite(Installer.Site); };
             Get<Button>("Driver").Click += delegate { Installer.OpenSite(CpuTemp.DriverSite); };
             Get<Button>("License").Visibility = License() == null ? Visibility.Collapsed : Visibility.Visible;
@@ -292,7 +292,7 @@ namespace NovaHud
                 return;
             }
             for (int j = 0; j < KeyNames.Length; j++)
-                if (j != i && KeyOf(j) == s) { KeyNote(Shortcut.Text(s) + " já é outro atalho do NovaHud. Tente outra combinação."); return; }
+                if (j != i && KeyOf(j) == s) { KeyNote(Shortcut.Text(s) + " já é outro atalho do Nova Pulse. Tente outra combinação."); return; }
             SetKey(i, s);
             if (ApplyKeys != null && !ApplyKeys()[i])
             {
@@ -302,7 +302,7 @@ namespace NovaHud
                 return;
             }
             waiting = -1;
-            KeyNote(s >> 8 != 0 ? "" : "Com o NovaHud aberto, a tecla " + Shortcut.Text(s) + " sozinha não funciona mais nos jogos e nos outros programas.");
+            KeyNote(s >> 8 != 0 ? "" : "Com o Nova Pulse aberto, a tecla " + Shortcut.Text(s) + " sozinha não funciona mais nos jogos e nos outros programas.");
             Changed();
         }
 
@@ -662,7 +662,7 @@ namespace NovaHud
         }
 
         // Testadas no overlay: todas têm vírgula, % e ° legíveis em tamanho pequeno.
-        // Qualquer outra instalada pode ser usada escrevendo "fonte=Nome" no NovaHud.ini.
+        // Qualquer outra instalada pode ser usada escrevendo "fonte=Nome" no NovaPulse.ini.
         static readonly string[] FontNames = { "Klavika", "NVIDIA Sans", "Segoe UI Variable Display", "FoundryMonoline ☞", "Bahnschrift" };
         static readonly string[] FontLabels = { "Klavika", "NVIDIA Sans", "Segoe", "Foundry", "Bahnschrift" };
 

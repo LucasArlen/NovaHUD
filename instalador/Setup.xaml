@@ -5,8 +5,8 @@
   <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
     <Image x:Name="Logo" Width="44" Height="44" Margin="0,0,16,0"/>
     <StackPanel>
-      <TextBlock Style="{StaticResource Title}" Text="NovaHud"/>
-      <TextBlock x:Name="About" Foreground="{StaticResource Muted}"/>
+      <TextBlock Style="{StaticResource Title}" Text="Nova Pulse"/>
+      <TextBlock x:Name="About" Foreground="{StaticResource Muted}" TextWrapping="Wrap" MaxWidth="420"/>
     </StackPanel>
   </StackPanel>
   <StackPanel x:Name="Options">

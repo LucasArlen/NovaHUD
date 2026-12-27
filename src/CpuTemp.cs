@@ -12,7 +12,7 @@ using Microsoft.Win32.SafeHandles;
 namespace NovaHud
 {
     // Temperatura e consumo da CPU (AMD Ryzen e Intel) pelo driver PawnIO, que o usuário instala à parte.
-    // O PawnIO é opcional e o NovaHud não o instala: sem ele, ou com outra CPU, o valor é 0 e não aparece.
+    // O PawnIO é opcional e o Nova Pulse não o instala: sem ele, ou com outra CPU, o valor é 0 e não aparece.
     // Os módulos AMDFamily17.bin e IntelMSR.bin são os oficiais e assinados (github.com/namazso/PawnIO.Modules, LGPL-2.1).
     // Ficam ao lado do .exe ou, no caso da AMD, embutidos nele na compilação; o PawnIO recusa os que não são assinados.
     public class CpuTemp : IDisposable

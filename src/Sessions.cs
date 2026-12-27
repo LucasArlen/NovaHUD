@@ -124,7 +124,7 @@ namespace NovaHud
         }
     }
 
-    // Arquivo de texto separado por tabulação, ao lado do NovaHud.ini.
+    // Arquivo de texto separado por tabulação, ao lado do NovaPulse.ini.
     public class SessionStore
     {
         const int Limit = 200;

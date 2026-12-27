@@ -1,12 +1,12 @@
-﻿O NovaHud lê a temperatura e o consumo dos processadores AMD com o módulo AMDFamily17.bin,
+﻿O Nova Pulse lê a temperatura e o consumo dos processadores AMD com o módulo AMDFamily17.bin,
 do projeto PawnIO.Modules, de namazso, versão 0.2.12, distribuído aqui sem nenhuma mudança.
 
 Código-fonte dessa versão: https://github.com/namazso/PawnIO.Modules/tree/0.2.12
 Pacote oficial:            https://github.com/namazso/PawnIO.Modules/releases/tag/0.2.12
 
 O módulo é software livre sob a licença LGPL 2.1, abaixo, e vem sem nenhuma garantia.
-Para usar outra versão dele, coloque o seu AMDFamily17.bin ao lado do NovaHud.exe.
-O NovaHud tem licença própria (MIT).
+Para usar outra versão dele, coloque o seu AMDFamily17.bin ao lado do NovaPulse.exe.
+O Nova Pulse tem licença própria (MIT).
 
 ----------------------------------------------------------------------------------------
 

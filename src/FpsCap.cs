@@ -5,8 +5,8 @@ using System.Text;
 namespace NovaHud
 {
     // Limite de FPS feito pelo driver da NVIDIA, o mesmo "Taxa máxima de quadros" do NVIDIA App.
-    // O NovaHud só escreve o valor no perfil do jogo; quem segura os quadros é o driver.
-    // O valor mora no driver, não no NovaHud.ini, para nunca discordar do NVIDIA App.
+    // O Nova Pulse só escreve o valor no perfil do jogo; quem segura os quadros é o driver.
+    // O valor mora no driver, não no NovaPulse.ini, para nunca discordar do NVIDIA App.
     public static class FpsCap
     {
         public const int Min = 20, Max = 1000;
@@ -101,7 +101,7 @@ namespace NovaHud
         static void Check(int code)
         {
             if (code == 0) return;
-            throw new DriverException(code == -137 ? "O driver só aceita essa mudança com o NovaHud como administrador."
+            throw new DriverException(code == -137 ? "O driver só aceita essa mudança com o Nova Pulse como administrador."
                 : "O driver da NVIDIA recusou (código " + code + ").");
         }
 

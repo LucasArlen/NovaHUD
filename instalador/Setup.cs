@@ -7,7 +7,7 @@ using System.Windows.Controls;
 
 namespace NovaHud
 {
-    // Janela do instalador. O NovaHud.exe vai embutido neste programa.
+    // Janela do instalador. O NovaPulse.exe vai embutido neste programa.
     public class Setup : Window
     {
         readonly FrameworkElement root;
@@ -15,7 +15,7 @@ namespace NovaHud
 
         public Setup()
         {
-            Title = "Instalar o NovaHud";
+            Title = "Instalar o Nova Pulse";
             Icon = Theme.WindowIcon;
             Width = 560;
             SizeToContent = SizeToContent.Height;
@@ -23,12 +23,12 @@ namespace NovaHud
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             root = Theme.LoadLayout("Setup.xaml");
             Content = root;
-            bool update = File.Exists(Startup.InstalledExe);
+            bool old = File.Exists(Startup.OldExe), update = old || File.Exists(Startup.InstalledExe);
             Get<Image>("Logo").Source = Theme.WindowIcon;
-            Get<TextBlock>("About").Text = "Versão " + Installer.Version + (update ? ". Suas configurações e sessões são mantidas." : "");
+            Get<TextBlock>("About").Text = "Versão " + Installer.Version + (old ? ". O NovaHud agora é Nova Pulse. Seus ajustes, perfis e sessões vêm junto." : update ? ". Seus ajustes e sessões são mantidos." : "");
             Get<Button>("Go").Content = update ? "Atualizar" : "Instalar";
-            Get<CheckBox>("Boot").IsChecked = !update || Startup.Enabled;
-            Get<CheckBox>("Desktop").IsChecked = Installer.HasDesktopLink;
+            Get<CheckBox>("Boot").IsChecked = !update || Startup.Enabled || old && Startup.OldEnabled;
+            Get<CheckBox>("Desktop").IsChecked = Installer.HasDesktopLink || Installer.HasOldDesktopLink;
             if (!CpuTemp.DriverMissing) Get<UIElement>("DriverRow").Visibility = Visibility.Collapsed;
             Get<Button>("Go").Click += delegate { if (done) Finish(); else Install(); };
         }
@@ -45,6 +45,7 @@ namespace NovaHud
                 string error;
                 try
                 {
+                    Program.CloseOthers("NovaPulse");
                     Program.CloseOthers("NovaHud");
                     error = Installer.Install(Payload(), boot, desktop);
                 }
@@ -60,9 +61,9 @@ namespace NovaHud
             Button go = Get<Button>("Go");
             go.IsEnabled = true;
             Get<UIElement>("Options").IsEnabled = !done;
-            go.Content = done ? "Abrir o NovaHud" : "Tentar de novo";
+            go.Content = done ? "Abrir o Nova Pulse" : "Tentar de novo";
             if (done && Get<CheckBox>("Driver").IsChecked == true) Installer.OpenSite(CpuTemp.DriverSite);
-            Get<TextBlock>("State").Text = done ? "Pronto! O NovaHud está no menu Iniciar." : "Não consegui instalar. " + error;
+            Get<TextBlock>("State").Text = done ? "Pronto! O Nova Pulse está no menu Iniciar." : "Não consegui instalar. " + error;
         }
 
         void Finish()
@@ -75,7 +76,7 @@ namespace NovaHud
 
         public static byte[] Payload()
         {
-            using (Stream s = typeof(Setup).Assembly.GetManifestResourceStream("NovaHud.exe"))
+            using (Stream s = typeof(Setup).Assembly.GetManifestResourceStream("NovaPulse.exe"))
             using (MemoryStream m = new MemoryStream()) { s.CopyTo(m); return m.ToArray(); }
         }
 

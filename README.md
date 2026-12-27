@@ -1,4 +1,4 @@
-# NovaHud
+# Nova Pulse
 
 Overlay de desempenho para jogos no Windows 11, feito para conviver com mods: ele **não injeta nada no jogo**. O FPS vem dos eventos que o próprio Windows emite (ETW), e o painel é uma janela transparente por cima da tela.
 
@@ -17,7 +17,7 @@ Overlay de desempenho para jogos no Windows 11, feito para conviver com mods: el
 
 Há cinco visuais (Cápsula, NVIDIA, AMD, Clássico e Retrô), ajuste livre de posição e tamanho, e perfil por jogo. Dois cliques no número ao lado de uma barra abrem a edição, para digitar o valor exato.
 
-O **limitador de FPS**, geral ou por jogo, também não injeta nada: o NovaHud escreve o valor no perfil do driver da NVIDIA (o mesmo limite do NVIDIA App) e o driver segura os quadros. A mudança vale na próxima vez que o jogo abrir.
+O **limitador de FPS**, geral ou por jogo, também não injeta nada: o Nova Pulse escreve o valor no perfil do driver da NVIDIA (o mesmo limite do NVIDIA App) e o driver segura os quadros. A mudança vale na próxima vez que o jogo abrir.
 
 ![Menu](docs/menu.png)
 
@@ -41,7 +41,7 @@ O que a placa ou o driver não informar não aparece no overlay. **AMD e Intel a
 
 ## Instalar
 
-Baixe o `NovaHud-Instalador.exe` em [Releases](https://github.com/LucasArlen/NovaHUD/releases) e abra. Ele não tem assinatura digital, então o SmartScreen do Windows pode avisar: **Mais informações → Executar assim mesmo**. Para remover, use **Configurações → Aplicativos → Aplicativos instalados**.
+Baixe o `NovaPulse-Instalador.exe` em [Releases](https://github.com/LucasArlen/NovaHUD/releases) e abra. Ele não tem assinatura digital, então o SmartScreen do Windows pode avisar: **Mais informações → Executar assim mesmo**. Para remover, use **Configurações → Aplicativos → Aplicativos instalados**.
 
 ## Como compilar
 
@@ -53,13 +53,13 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 Para gerar também o instalador, acrescente `-Instalador`.
 
-Depois abra o `NovaHud.exe`. Para ele abrir com o Windows, ligue **Comportamento → Iniciar com o Windows** no menu; o programa se copia para `C:\Program Files\NovaHud`.
+Depois abra o `NovaPulse.exe`. Para ele abrir com o Windows, ligue **Comportamento → Iniciar com o Windows** no menu; o programa se copia para `C:\Program Files\Nova Pulse`.
 
 ### Temperatura e consumo do processador (opcional)
 
-Instale o [PawnIO](https://pawnio.eu), um driver gratuito e de código aberto. O instalador e o menu do NovaHud (**O que mostrar**) têm um atalho para o site. Em processadores AMD Ryzen, é só isso: os valores aparecem em até 30 segundos.
+Instale o [PawnIO](https://pawnio.eu), um driver gratuito e de código aberto. O instalador e o menu do Nova Pulse (**O que mostrar**) têm um atalho para o site. Em processadores AMD Ryzen, é só isso: os valores aparecem em até 30 segundos.
 
-Em processadores Intel, baixe também o `IntelMSR.bin` em [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules/releases) e coloque em `C:\Program Files\NovaHud`.
+Em processadores Intel, baixe também o `IntelMSR.bin` em [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules/releases) e coloque em `C:\Program Files\Nova Pulse`.
 
 Se você joga na FACEIT, use o PawnIO 2.1.0 ou mais novo: as versões antigas impediam o anti-cheat de abrir.
 
@@ -74,7 +74,7 @@ Para compilar com a leitura do Ryzen embutida, coloque o `AMDFamily17.bin` (vers
 | Ctrl+Alt+F10 | Mostra ou esconde o overlay |
 | Ctrl+Alt+F11 | Troca a posição |
 
-Todos podem ser trocados em **Comportamento → Atalhos do teclado**, inclusive por uma tecla sozinha, como F7. Ela deixa de funcionar nos outros programas enquanto o NovaHud estiver aberto.
+Todos podem ser trocados em **Comportamento → Atalhos do teclado**, inclusive por uma tecla sozinha, como F7. Ela deixa de funcionar nos outros programas enquanto o Nova Pulse estiver aberto.
 
 ## Testes
 

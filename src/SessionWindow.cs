@@ -20,7 +20,7 @@ namespace NovaHud
 
         static readonly Metric[] Metrics = {
             M("FPS médio", "", "0", 1, true, delegate(Session s) { return s.AvgFps; }),
-            M("1% low", "", "0", 1, true, delegate(Session s) { return s.Low1; }),
+            M("FPS nos piores momentos", "", "0", 1, true, delegate(Session s) { return s.Low1; }),
             M("Travadas por minuto", "", "0.0", -1, false, delegate(Session s) { return s.StuttersPerMinute; }),
             M("Pior travada", " ms", "0", -1, false, delegate(Session s) { return s.WorstMs; }),
             M("Temperatura máxima da GPU", "°", "0", -1, false, delegate(Session s) { return s.MaxTemp; }),
@@ -33,7 +33,7 @@ namespace NovaHud
 
         readonly SessionStore store;
         readonly FrameworkElement root;
-        readonly HudView ring = new HudView();
+        readonly Timeline time = new Timeline();
         Session current, other;
         bool loading;
 
@@ -48,7 +48,7 @@ namespace NovaHud
         {
             this.store = store;
             Theme.Apply(Application.Current);
-            Title = "Sessões do NovaHud";
+            Title = "Sessões do Nova Pulse";
             Icon = Theme.WindowIcon;
             Width = 980;
             Height = Math.Min(980, SystemParameters.WorkArea.Height - 20);
@@ -60,15 +60,16 @@ namespace NovaHud
             Bad = (Brush)root.FindResource("Bad");
             Content = root;
 
-            Settings look = new Settings();
-            look.CopyFrom(config);
-            look.Eclipse = look.Graph = true;
-            look.Gpu = look.Vram = look.Cpu = look.Ram = look.Alert = look.Tech = look.Full = false;
-            look.Corner = 0;
-            look.Background = 0.6;
-            ring.Config = look;
-            ring.LayoutTransform = new ScaleTransform(1.12, 1.12);
-            Get<Border>("Ring").Child = ring;
+            time.Fill = (Brush)root.FindResource("Accent");
+            time.Base = (Brush)root.FindResource("ControlLine");
+            time.Text = (Brush)root.FindResource("Muted");
+            Get<Border>("Time").Child = time;
+            Get<Button>("More").Click += delegate
+            {
+                bool open = Get<UIElement>("Table").Visibility != Visibility.Visible;
+                Get<UIElement>("Table").Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+                Get<Button>("More").Content = open ? "Menos números" : "Mais números";
+            };
 
             Get<TextBox>("Note").TextChanged += delegate
             {
@@ -77,7 +78,7 @@ namespace NovaHud
             Get<TextBox>("Note").LostFocus += delegate { store.Save(); BuildList(); };
             Get<Button>("Delete").Click += delegate
             {
-                if (MessageBox.Show(this, "Apagar esta sessão de " + current.Name + "? Não dá para desfazer.", "NovaHud",
+                if (MessageBox.Show(this, "Apagar esta partida de " + current.Name + "? Não dá para desfazer.", "Nova Pulse",
                     MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) Remove();
             };
             Show(store.Items.Count > 0 ? store.Items[0] : null);
@@ -105,29 +106,33 @@ namespace NovaHud
             Get<TextBox>("Note").Text = s.Note;
             loading = false;
             Get<TextBlock>("Game").Text = s.Name;
-            Get<TextBlock>("When").Text = s.Start.ToString("d MMM, HH:mm", CultureInfo.CurrentCulture) + "   " + Duration(s.Seconds) + " de jogo";
-            Get<TextBlock>("Story").Text = s.Stutters == 0
-                ? "Nenhuma travada na sessão inteira."
-                : s.Stutters + (s.Stutters == 1 ? " travada" : " travadas") +
-                  ". O anel é a partida em sentido horário; os picos são os piores momentos.";
-
-            FrameStats f = new FrameStats();
-            f.Fps = s.AvgFps;
-            f.FrameMs = s.AvgFps > 0 ? 1000 / s.AvgFps : 0;
-            f.Low1 = s.Low1;
-            f.Recent = s.Slices;
-            f.Total = s.Slices.Length;
-            SensorData d = new SensorData();
-            d.HasGpu = true;
-            d.GpuTemp = s.MaxTemp;
-            ring.Frames = f;
-            ring.Sensors = d;
-            ring.InvalidateMeasure();
-            ring.InvalidateVisual();
+            Get<TextBlock>("Verdict").Text = Verdict(s);
+            Get<TextBlock>("When").Text = s.Start.ToString("d MMM, HH:mm", CultureInfo.CurrentCulture) + "  ·  " + Duration(s.Seconds) + " de jogo" +
+                (s.Seconds < 180 && s.Stutters > 0 ? "  ·  Partida curta: menus e carregamentos pesam mais nos números" : "");
+            Get<TextBlock>("Fps").Text = Math.Round(s.AvgFps).ToString();
+            Get<TextBlock>("FpsT").Text = "FPS em média";
+            Get<TextBlock>("Low").Text = Math.Round(s.Low1).ToString();
+            Get<TextBlock>("LowT").Text = "nos piores momentos (1% low)";
+            Get<TextBlock>("Stops").Text = s.Stutters.ToString();
+            Get<TextBlock>("StopsT").Text = (s.Stutters == 1 ? "travada" : "travadas") + (s.Stutters > 1 ? ", uma a cada " + Duration(s.Seconds / s.Stutters) : "");
+            Get<UIElement>("TimeRow").Visibility = s.Stutters > 0 && s.Slices.Length > 1 ? Visibility.Visible : Visibility.Collapsed;
+            Get<TextBlock>("TimeNote").Text = "Cada risco é um momento em que o jogo travou. Quanto mais alto, mais tempo parado.";
+            time.Set(s, Duration(s.Seconds));
 
             BuildWhy();
             BuildOthers();
             BuildTable();
+        }
+
+        // Em uma frase, o que interessa saber antes de qualquer número.
+        public static string Verdict(Session s)
+        {
+            bool low = s.AvgFps < 45;
+            if (s.Stutters == 0) return low ? "Sem travadas, mas com FPS baixo." : "Rodou liso do começo ao fim.";
+            double rate = s.StuttersPerMinute;
+            if (rate < 0.5) return low ? "FPS baixo, com poucas travadas." : "Rodou bem, com poucas travadas.";
+            if (rate < 3) return low ? "FPS baixo, com algumas travadas." : "Rodou bem, mas com algumas travadas.";
+            return low ? "FPS baixo e muitas travadas." : "Bom FPS, mas travou bastante.";
         }
 
         void BuildList()
@@ -171,7 +176,7 @@ namespace NovaHud
             if (total == 0) return;
             order.Sort(delegate(int a, int b) { return current.Causes[b].CompareTo(current.Causes[a]); });
 
-            for (int row = 0; row < order.Count; row++)
+            for (int row = 0; row < order.Count && row < 3; row++)
             {
                 RowDefinition r = new RowDefinition();
                 r.Height = new GridLength(26);
@@ -191,7 +196,7 @@ namespace NovaHud
                 Border fill = new Border();
                 fill.Height = 8;
                 fill.CornerRadius = new CornerRadius(4);
-                fill.Background = row == 0 ? Bad : (Brush)root.FindResource("Strong");
+                fill.Background = (Brush)root.FindResource(row == 0 ? "Accent" : "ControlLine");
                 bar.Children.Add(fill);
                 Grid.SetRow(bar, row);
                 Grid.SetColumn(bar, 1);
@@ -225,7 +230,12 @@ namespace NovaHud
 
         void BuildTable()
         {
-            Grid g = Get<Grid>("Table");
+            Fill(Get<Grid>("Short"), 0, other == null ? 0 : 3);
+            Fill(Get<Grid>("Table"), other == null ? 0 : 3, Metrics.Length);
+        }
+
+        void Fill(Grid g, int from, int to)
+        {
             g.Children.Clear();
             g.RowDefinitions.Clear();
             g.ColumnDefinitions.Clear();
@@ -237,7 +247,7 @@ namespace NovaHud
             }
             Brush muted = (Brush)root.FindResource("Muted");
             int row = 0;
-            if (other != null)
+            if (other != null && from == 0)
             {
                 Line(g, row);
                 Cell(g, row, 1, "Esta", muted, false);
@@ -245,8 +255,9 @@ namespace NovaHud
                 Cell(g, row, 3, "Diferença", muted, false);
                 row++;
             }
-            foreach (Metric m in Metrics)
+            for (int i = from; i < to; i++)
             {
+                Metric m = Metrics[i];
                 Line(g, row);
                 Cell(g, row, 0, m.Name, null, false);
                 Cell(g, row, 1, Value(m, current), null, true);
@@ -354,6 +365,50 @@ namespace NovaHud
         {
             store.Save();
             base.OnClosed(e);
+        }
+    }
+
+    // A partida da esquerda para a direita: a linha é o jogo correndo, e cada risco é uma travada.
+    class Timeline : FrameworkElement
+    {
+        public Brush Fill, Base, Text;
+        Session s;
+        string end = "";
+
+        public void Set(Session session, string length) { s = session; end = length; InvalidateVisual(); }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            if (s == null || s.Slices.Length < 2 || ActualWidth < 50) return;
+            double w = ActualWidth, floor = ActualHeight - 22, top = 20, normal = s.AvgFps > 0 ? 1000 / s.AvgFps : 16;
+            Pen line = new Pen(Base, 2);
+            dc.DrawLine(line, new Point(0, floor), new Point(w, floor));
+            Pen pen = new Pen(Fill, 3);
+            pen.StartLineCap = pen.EndLineCap = PenLineCap.Round;
+            int worst = 0;
+            for (int i = 1; i < s.Slices.Length; i++) if (s.Slices[i] > s.Slices[worst]) worst = i;
+            double max = Math.Max(100, s.Slices[worst]);
+            for (int i = 0; i < s.Slices.Length; i++)
+            {
+                double ms = s.Slices[i];
+                if (ms - normal <= 8 || ms < normal * 2) continue; // o mesmo critério que conta as travadas
+                double x = At(i, w), h = (floor - top) * Math.Sqrt(ms / max);
+                dc.DrawLine(pen, new Point(x, floor - 3), new Point(x, floor - h));
+            }
+            double y = floor + 5;
+            dc.DrawText(Say("Início"), new Point(0, y));
+            FormattedText e = Say(end);
+            dc.DrawText(e, new Point(w - e.Width, y));
+            double top1 = s.Slices[worst];
+            FormattedText t = Say(top1 >= 1000 ? (top1 / 1000).ToString("0.0", CultureInfo.CurrentCulture) + " s parado" : Math.Round(top1) + " ms parado");
+            dc.DrawText(t, new Point(Math.Max(0, Math.Min(w - t.Width, At(worst, w) - t.Width / 2)), 0));
+        }
+
+        double At(int i, double w) { return 2 + (w - 4) * (i + 0.5) / s.Slices.Length; }
+
+        FormattedText Say(string text)
+        {
+            return new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, Text, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         }
     }
 }

@@ -1,5 +1,6 @@
 # Gerados pela compilação e pelo uso
 *.exe
+NovaPulse.ini
 NovaHud.ini
 sessoes.txt
 perfis/

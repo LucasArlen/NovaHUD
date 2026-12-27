@@ -48,7 +48,7 @@ namespace NovaHud
         {
             this.logPath = logPath;
             profiles = new Profiles(config);
-            Title = "NovaHud";
+            Title = "Nova Pulse";
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             AllowsTransparency = true;
@@ -85,7 +85,7 @@ namespace NovaHud
             };
             BuildTray();
             if (Array.IndexOf(keys, false) >= 0)
-                tray.ShowBalloonTip(5000, "NovaHud", "Um atalho já está em uso por outro programa. Troque em Personalizar, Comportamento.",
+                tray.ShowBalloonTip(5000, "Nova Pulse", "Um atalho já está em uso por outro programa. Troque em Personalizar, Comportamento.",
                     Forms.ToolTipIcon.Info);
 
             timer.Tick += delegate { Refresh(); };
@@ -344,7 +344,7 @@ namespace NovaHud
 
             tray = new Forms.NotifyIcon();
             tray.Icon = Theme.Icon();
-            tray.Text = "NovaHud";
+            tray.Text = "Nova Pulse";
             tray.ContextMenuStrip = menu;
             tray.DoubleClick += delegate { OpenMenu(); };
             tray.Visible = true;
@@ -449,7 +449,7 @@ namespace NovaHud
             string test = Arg(args, "--teste");
             if (test != null)
             {
-                Settings.FilePath = Path.Combine(test, "NovaHud.ini");
+                Settings.FilePath = Path.Combine(test, "NovaPulse.ini");
                 SessionRecorder.MinSeconds = 5;
             }
 
@@ -475,13 +475,13 @@ namespace NovaHud
             }
 
             // Abrir de novo substitui a instância anterior.
-            try { CloseOthers(Process.GetCurrentProcess().ProcessName); }
+            try { CloseOthers(Process.GetCurrentProcess().ProcessName); CloseOthers("NovaPulse"); CloseOthers("NovaHud"); }
             catch (Win32Exception) { return; } // a outra é admin e esta não
 
             if (admin) Startup.UpdateInstalled();
 
             bool first;
-            using (Mutex m = new Mutex(true, "NovaHudSingleInstance", out first))
+            using (Mutex m = new Mutex(true, "NovaPulseSingleInstance", out first))
             {
                 if (!first) return;
                 Application app = new Application();
@@ -491,7 +491,7 @@ namespace NovaHud
                 if (admin && Array.IndexOf(args, "--instalar") >= 0)
                 {
                     string error = Startup.Enable(new Profiles(Settings.Load()));
-                    if (error != null) MessageBox.Show(error, "NovaHud");
+                    if (error != null) MessageBox.Show(error, "Nova Pulse");
                 }
                 HudWindow w = new HudWindow(log);
                 if (secs != null)
@@ -521,24 +521,27 @@ namespace NovaHud
         {
             MessageBoxResult r = MessageBox.Show("Apagar também suas configurações, perfis e sessões?\n\n" +
                 "Sim: remove tudo.\nNão: remove só o programa.\n\n" +
-                "Limites de FPS que você definiu ficam no driver da NVIDIA. Para tirá-los, cancele e use o menu do NovaHud antes.",
-                "Desinstalar o NovaHud", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
+                "Limites de FPS que você definiu ficam no driver da NVIDIA. Para tirá-los, cancele e use o menu do Nova Pulse antes.",
+                "Desinstalar o Nova Pulse", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
             if (r == MessageBoxResult.Cancel) return;
-            CloseOthers("NovaHud");
+            CloseOthers("NovaPulse");
             string error = Installer.Uninstall(r == MessageBoxResult.Yes);
-            MessageBox.Show(error == null ? "O NovaHud foi removido." : "Não consegui remover. " + error, "NovaHud");
+            MessageBox.Show(error == null ? "O Nova Pulse foi removido." : "Não consegui remover. " + error, "Nova Pulse");
             if (error == null) Installer.DeleteProgramLater(); // só depois da mensagem: com ela aberta o .exe está em uso
         }
 
         // Pede para fechar normalmente, o que salva a sessão em andamento; só força se não responder.
         static void CloseInstance(Process old)
         {
-            IntPtr h = IntPtr.Zero;
-            while ((h = FindWindowEx(IntPtr.Zero, h, null, "NovaHud")) != IntPtr.Zero)
+            foreach (string title in new string[] { "Nova Pulse", "NovaHud" })
             {
-                uint pid;
-                GetWindowThreadProcessId(h, out pid);
-                if (pid == old.Id) PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); // WM_CLOSE
+                IntPtr h = IntPtr.Zero;
+                while ((h = FindWindowEx(IntPtr.Zero, h, null, title)) != IntPtr.Zero)
+                {
+                    uint pid;
+                    GetWindowThreadProcessId(h, out pid);
+                    if (pid == old.Id) PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); // WM_CLOSE
+                }
             }
             if (old.WaitForExit(3000)) return;
             old.Kill();
