@@ -17,31 +17,17 @@ namespace NovaHud
     // Aparência do Windows 11: tema claro ou escuro, cor de destaque e fundo Mica do próprio sistema.
     public static class Theme
     {
-        public static bool Light { get; private set; }
-        internal static bool? ForceLight = null; // para testar o outro tema
-        static Color accent;
-
-        // Chamado antes de abrir cada janela, para seguir o que estiver escolhido no Windows.
         public static void Apply(Application app)
         {
-            object v = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1);
-            Light = ForceLight ?? (!(v is int) || (int)v != 0);
-            // A paleta tem 8 cores RGBA, da mais clara para a mais escura; a 4ª é a escolhida pelo usuário.
-            byte[] p = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent", "AccentPalette", null) as byte[];
-            int i = Light ? 16 : 4;
-            accent = p != null && p.Length >= 32 ? Color.FromRgb(p[i], p[i + 1], p[i + 2])
-                : Light ? Color.FromRgb(0x00, 0x5F, 0xB8) : Color.FromRgb(0x60, 0xCD, 0xFF);
             app.Resources = (ResourceDictionary)Load("Theme.xaml");
         }
 
-        // Cores do WinUI 3: nome, escuro, claro.
+        // As cores do Nova Orbit: os dois programas são irmãos, e seguem a mesma paleta em vez da do Windows.
         static readonly string[] Colors = {
-            "Text", "#FFFFFFFF", "#E4000000", "Text2", "#C5FFFFFF", "#9E000000",
-            "Card", "#0DFFFFFF", "#B3FFFFFF", "CardLine", "#19000000", "#0F000000", "Divider", "#15FFFFFF", "#0F000000",
-            "Control", "#0FFFFFFF", "#B3FFFFFF", "ControlHover", "#18FFFFFF", "#F0FFFFFF", "ControlDown", "#08FFFFFF", "#4DF9F9F9",
-            "ControlLine", "#18FFFFFF", "#1F000000", "Strong", "#8BFFFFFF", "#72000000", "Subtle", "#0FFFFFFF", "#0A000000",
-            "Popup", "#FF2C2C2C", "#FFFCFCFC", "PopupLine", "#FF3D3D3D", "#FFDADADA", "Knob", "#FF454545", "#FFFFFFFF",
-            "Good", "#FF6CCB5F", "#FF0F7B0F", "Bad", "#FFFF99A4", "#FFC42B1C" };
+            "Text", "#FFF3F2EE", "Text2", "#FFA3A6A6", "Card", "#00FFFFFF", "CardLine", "#00FFFFFF", "Lit", "#FF16191B", "Divider", "#FF25292B",
+            "Control", "#FF1C1F21", "ControlHover", "#FF272B2E", "ControlDown", "#FF15181A", "ControlLine", "#FF2E3336", "Strong", "#FF6C7071", "Subtle", "#FF16191B",
+            "Popup", "#FF121416", "PopupLine", "#FF2E3336", "Knob", "#FF0B0C0D", "Moon", "#FFF3ECDC", "Accent", "#FFF2B84B", "Rim", "#8CF2B84B", "Glow", "#FFF2B84B", "OnAccent", "#FF17130A",
+            "Good", "#FF7FC98A", "Bad", "#FFF0604D" };
 
         public static FrameworkElement LoadLayout(string name) { return (FrameworkElement)Load(name); }
 
@@ -49,34 +35,20 @@ namespace NovaHud
         {
             string xaml;
             using (StreamReader r = new StreamReader(typeof(Theme).Assembly.GetManifestResourceStream(name), Encoding.UTF8)) xaml = r.ReadToEnd();
-            for (int i = 0; i < Colors.Length; i += 3) xaml = xaml.Replace("$" + Colors[i] + "$", Colors[i + (Light ? 2 : 1)]);
-            // Texto preto ou branco sobre o destaque, o que contrastar mais.
-            double lum = 0.2126 * Linear(accent.R) + 0.7152 * Linear(accent.G) + 0.0722 * Linear(accent.B);
-            xaml = xaml.Replace("$Accent$", accent.ToString()).Replace("$OnAccent$", lum > 0.179 ? "#FF000000" : "#FFFFFFFF");
+            for (int i = 0; i < Colors.Length; i += 2) xaml = xaml.Replace("$" + Colors[i] + "$", Colors[i + 1]);
             return XamlReader.Parse(xaml);
         }
 
-        static double Linear(byte c)
-        {
-            double v = c / 255.0;
-            return v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
-        }
+        public static Color Solid { get { return Color.FromRgb(0x0B, 0x0C, 0x0D); } }
 
-        public static Color Solid { get { return Light ? Color.FromRgb(0xF3, 0xF3, 0xF3) : Color.FromRgb(0x20, 0x20, 0x20); } }
-
-        // Barra de título do tema e fundo Mica. Chamar em OnSourceInitialized.
+        // Barra de título da cor da janela. Chamar em OnSourceInitialized.
         public static void Frame(Window w)
         {
             IntPtr h = new WindowInteropHelper(w).Handle;
-            int dark = Light ? 0 : 1, mica = 2;
+            int dark = 1, bar = 0x0D0C0B;
             DwmSetWindowAttribute(h, 20, ref dark, 4);
+            DwmSetWindowAttribute(h, 35, ref bar, 4); // o Windows 10 não conhece este, e fica só com a barra escura
             w.Background = new SolidColorBrush(Solid);
-            Margins all = new Margins();
-            all.L = all.R = all.T = all.B = -1;
-            // Windows sem Mica recusa o atributo e fica com a cor sólida.
-            if (DwmSetWindowAttribute(h, 38, ref mica, 4) != 0 || DwmExtendFrameIntoClientArea(h, ref all) != 0) return;
-            HwndSource.FromHwnd(h).CompositionTarget.BackgroundColor = System.Windows.Media.Colors.Transparent;
-            w.Background = Brushes.Transparent;
         }
 
         // Eclipse com a coroa dourada, igual ao primeiro visual do overlay.
@@ -112,9 +84,9 @@ namespace NovaHud
         // Menu do ícone perto do relógio, com cantos redondos e cores do tema.
         public static void Style(Forms.ToolStripDropDown menu)
         {
-            menu.Renderer = new MenuRenderer(Light);
-            menu.BackColor = Light ? Drawing.Color.FromArgb(0xF9, 0xF9, 0xF9) : Drawing.Color.FromArgb(0x2C, 0x2C, 0x2C);
-            menu.ForeColor = Light ? Drawing.Color.FromArgb(0x1A, 0x1A, 0x1A) : Drawing.Color.White;
+            menu.Renderer = new MenuRenderer();
+            menu.BackColor = Drawing.Color.FromArgb(0x12, 0x14, 0x16);
+            menu.ForeColor = Drawing.Color.White;
             menu.Font = new Drawing.Font("Segoe UI", 9.5f);
             int round = 2;
             DwmSetWindowAttribute(menu.Handle, 33, ref round, 4);
@@ -130,11 +102,11 @@ namespace NovaHud
         {
             readonly Drawing.Color hover, line, text;
 
-            public MenuRenderer(bool light)
+            public MenuRenderer()
             {
-                hover = light ? Drawing.Color.FromArgb(0xEB, 0xEB, 0xEB) : Drawing.Color.FromArgb(0x3A, 0x3A, 0x3A);
-                line = light ? Drawing.Color.FromArgb(0xE0, 0xE0, 0xE0) : Drawing.Color.FromArgb(0x44, 0x44, 0x44);
-                text = light ? Drawing.Color.FromArgb(0x1A, 0x1A, 0x1A) : Drawing.Color.White;
+                hover = Drawing.Color.FromArgb(0x27, 0x2B, 0x2E);
+                line = Drawing.Color.FromArgb(0x2E, 0x33, 0x36);
+                text = Drawing.Color.White;
             }
 
             protected override void OnRenderToolStripBackground(Forms.ToolStripRenderEventArgs e) { e.Graphics.Clear(e.ToolStrip.BackColor); }
@@ -174,8 +146,6 @@ namespace NovaHud
             }
         }
 
-        [StructLayout(LayoutKind.Sequential)] struct Margins { public int L, R, T, B; }
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
-        [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref Margins m);
     }
 }

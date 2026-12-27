@@ -49,7 +49,7 @@
       <TextBlock Style="{StaticResource Head}" Text="Números da partida"/>
       <StackPanel x:Name="CompareRow" Margin="1,0,0,10">
         <TextBlock Foreground="{StaticResource Muted}" Margin="0,0,0,6" Text="Comparar com"/>
-        <Border Style="{StaticResource SegBox}"><WrapPanel x:Name="Others"/></Border>
+        <Border Style="{StaticResource SegBox}" Margin="-14,0,0,0"><WrapPanel x:Name="Others"/></Border>
       </StackPanel>
       <TextBlock x:Name="Alone" Foreground="{StaticResource Muted}" Margin="1,0,0,10"
                  Text="Jogue este jogo de novo para comparar as duas sessões."/>

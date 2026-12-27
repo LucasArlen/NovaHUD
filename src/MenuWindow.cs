@@ -35,11 +35,11 @@ namespace NovaHud
             this.config = config;
             this.changed = changed;
             Theme.Apply(Application.Current);
-            Title = "NovaHud";
+            Title = "Nova Pulse";
             Icon = Theme.WindowIcon;
-            Width = 1120;
+            Width = 1150;
             Height = Math.Min(860, SystemParameters.WorkArea.Height - 20);
-            MinWidth = 1010;
+            MinWidth = 1040;
             MinHeight = 560;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             root = Theme.LoadLayout("Menu.xaml");
