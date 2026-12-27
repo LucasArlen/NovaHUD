@@ -43,6 +43,7 @@ namespace NovaHud
         IntPtr lastWindow;
         readonly SessionRecorder recorder = new SessionRecorder();
         readonly SteadyFrames steady = new SteadyFrames();
+        readonly Settled settled = new Settled();
         readonly SessionStore store = new SessionStore();
         SessionWindow sessionWindow;
 
@@ -199,7 +200,8 @@ namespace NovaHud
                 if (logPath != null) WriteLog((int)pid);
             }
 
-            bool visible = !userHidden && !(menuWindow == null && config.OnlyInGames && tracer.Running && !isGame);
+            bool firm = settled.Next(isGame, Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency);
+            bool visible = !userHidden && !(menuWindow == null && config.OnlyInGames && tracer.Running && !firm);
             // Confere na janela de verdade: na abertura, o WPF a mostra depois da primeira passagem por aqui.
             if (visible != IsWindowVisible(hwnd))
             {

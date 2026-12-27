@@ -30,5 +30,9 @@ static class StableTest {
     for (int i = 0; i < 3; i++) { g1 = false; Is("carregando mantem os numeros", s1.Next(7, null, ref g1), a1); Is("carregando continua jogo", g1, true); }
     g1 = true; Is("volta a medir", s1.Next(7, b1, ref g1), b1); g1 = false; Is("outro programa sem quadros", s1.Next(9, null, ref g1), null); Is("outro programa nao vira jogo", g1, false);
     g1 = false; Is("navegador medido", s1.Next(9, a1, ref g1), a1); g1 = false; Is("navegador parado nao segura", s1.Next(9, null, ref g1), null); g1 = false; Is("volta ao jogo carregando", s1.Next(7, null, ref g1), b1); g1 = false; Is("nada na frente", s1.Next(0, null, ref g1), null); Is("nada nao e jogo", g1, false);
+    // Jogo e launcher disputando a frente a cada 100 ms: não aparece nenhuma vez. Firme por 1 s, aparece e fica.
+    Settled q = new Settled(); int shows = 0; for (int i = 0; i < 80; i++) if (q.Next(i % 2 == 0, i * 100)) shows++; Is("disputa na abertura nao pisca", shows, 0);
+    for (int i = 0; i < 80; i++) if (q.Next(i % 9 != 0, 8000 + i * 100)) shows++; Is("disputa mais lenta nao pisca", shows, 0);
+    q.Next(false, 20000); Is("acabou de chegar", q.Next(true, 20100), false); Is("firme", q.Next(true, 21100), true); Is("continua", q.Next(true, 21200), true); Is("saiu some na hora", q.Next(false, 21300), false); Is("voltou espera", q.Next(true, 21400), false);
     Console.WriteLine(checks + " conferencias, falhas: " + fails); return fails; }
 }

@@ -29,6 +29,21 @@ namespace NovaHud
         }
     }
 
+    // Enquanto um jogo abre, ele e o launcher trocam de lugar na frente várias vezes por segundo. O contador
+    // só aparece quando o jogo se firma, para não piscar; ao sair do jogo, some na hora.
+    public class Settled
+    {
+        public const int Wait = 1000;
+        long since = -1;
+
+        public bool Next(bool isGame, long ms)
+        {
+            if (!isGame) { since = -1; return false; }
+            if (since < 0) since = ms;
+            return ms - since >= Wait;
+        }
+    }
+
     // Diz se a janela em foco é um jogo. Desenhar com a placa de vídeo não basta: navegador, Discord e
     // até as Configurações do Windows fazem isso.
     public class GameDetector
