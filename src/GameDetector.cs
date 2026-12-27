@@ -52,13 +52,20 @@ namespace NovaHud
             return true;
         }
 
-        // Há um jogo na frente agora? Não guarda nada, para não influenciar o que está sendo medido.
-        public static bool Playing(IEnumerable<KeyValuePair<string, string>> profiles)
+        // Abrir uma janela agora atrapalharia? Sim com um jogo na frente ou com qualquer programa em tela cheia,
+        // como o Orbit no modo console. Não guarda nada, para não influenciar o que está sendo medido.
+        public static bool Busy(IEnumerable<KeyValuePair<string, string>> profiles)
         {
             IntPtr w = GetForegroundWindow();
             uint id;
             GetWindowThreadProcessId(w, out id);
-            return w != IntPtr.Zero && new GameDetector().IsGame(id, w, profiles);
+            return w != IntPtr.Zero && (new GameDetector().IsGame(id, w, profiles) || Covers(PathOf(id), FillsScreen(w)));
+        }
+
+        // A área de trabalho também ocupa a tela inteira, mas é do Windows.
+        public static bool Covers(string path, bool fills)
+        {
+            return fills && !path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\", StringComparison.OrdinalIgnoreCase);
         }
 
         public static bool InLibrary(string path)

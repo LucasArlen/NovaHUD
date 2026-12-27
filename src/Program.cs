@@ -267,11 +267,19 @@ namespace NovaHud
         {
             store.Add(s);
             if (closing || !config.Summary) return;
-            // Com outro jogo já na frente, o resumo não aparece por cima dele: fica em Sessões.
-            if (GameDetector.Playing(profiles.All)) return;
-            // Aparece sem roubar o foco de quem já abriu outra coisa.
-            OpenSessions(false);
-            sessionWindow.Show(s);
+            // O Orbit leva um instante para voltar à tela depois do jogo: só então dá para saber o que está na frente.
+            DispatcherTimer wait = new DispatcherTimer();
+            wait.Interval = TimeSpan.FromSeconds(4);
+            wait.Tick += delegate
+            {
+                wait.Stop();
+                // Com outro jogo ou algo em tela cheia, o resumo não aparece por cima: fica em Sessões.
+                if (closing || !store.Items.Contains(s) || GameDetector.Busy(profiles.All)) return;
+                // Aparece sem roubar o foco de quem já abriu outra coisa.
+                OpenSessions(false);
+                sessionWindow.Show(s);
+            };
+            wait.Start();
         }
 
         void OpenSessions(bool activate)

@@ -8,7 +8,8 @@ static class GameTest { static int fails; static void Is(string n, bool got, boo
     foreach (string p in new string[] { @"E:\SteamLibrary\steamapps\common\Novo Jogo\jogo.exe", @"C:\XboxGames\Forza\Content\forza.exe", @"C:\Program Files\Epic Games\Alan\alan.exe" }) Is(p, Path_(p), true);
     // Em tela cheia o que decide é Excluded: o Orbit tem de estar lá, com o nome novo e com o antigo.
     Is("Orbit em tela cheia", GameDetector.Excluded(@"C:\x\NovaOrbit.exe"), true); Is("NovaLauncher em tela cheia", GameDetector.Excluded(@"C:\x\NovaLauncher.exe"), true); Is("jogo em tela cheia", GameDetector.Excluded(@"D:\x\CrimsonDesert.exe"), false);
-    Console.WriteLine("jogo na frente agora: " + GameDetector.Playing(new List<KeyValuePair<string, string>>()));
+    Console.WriteLine("ocupado agora: " + GameDetector.Busy(new List<KeyValuePair<string, string>>()));
+    Is("Orbit em tela cheia segura o resumo", GameDetector.Covers(@"C:\x\NovaOrbit.exe", true), true); Is("Orbit em janela nao segura", GameDetector.Covers(@"C:\x\NovaOrbit.exe", false), false); Is("area de trabalho nao segura", GameDetector.Covers(@"C:\Windows\explorer.exe", true), false); Is("caminho escondido segura", GameDetector.Covers("", true), true);
     GameDetector d = new GameDetector(); List<KeyValuePair<string, string>> none = new List<KeyValuePair<string, string>>(); int apps = 0;
     foreach (Process p in Process.GetProcesses()) if (p.MainWindowHandle != IntPtr.Zero) { apps++; bool g = d.IsGame((uint)p.Id, p.MainWindowHandle, none); Console.WriteLine("  agora: " + p.ProcessName + " -> " + (g ? "JOGO" : "nao e jogo")); }
     Console.WriteLine("falhas: " + fails); } }
