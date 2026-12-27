@@ -8,6 +8,27 @@ using Microsoft.Win32;
 
 namespace NovaHud
 {
+    // Carregando uma tela, o jogo pode passar vários segundos sem desenhar nada. Enquanto ele continuar na
+    // frente, valem os últimos números: o overlay não some nem muda de tamanho.
+    public class SteadyFrames
+    {
+        uint game;
+        FrameStats last;
+
+        // "now" são os quadros medidos agora (null = nenhum) e "isGame", se esse programa é um jogo.
+        public FrameStats Next(uint pid, FrameStats now, ref bool isGame)
+        {
+            if (now != null)
+            {
+                if (isGame) { game = pid; last = now; }
+                return now;
+            }
+            if (pid == 0 || pid != game) return null;
+            isGame = true;
+            return last;
+        }
+    }
+
     // Diz se a janela em foco é um jogo. Desenhar com a placa de vídeo não basta: navegador, Discord e
     // até as Configurações do Windows fazem isso.
     public class GameDetector

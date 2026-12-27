@@ -25,5 +25,10 @@ static class StableTest {
       // No limite de temperatura, 1 grau para lá e para cá não troca a cor. A borda sobe com o grau, então fica fora.
       v = Make(look, slim, full); v.Config.AlertTemp = 80; v.Config.Background = v.Config.RetroBack = 0; v.Config.Accent = 1; v.Sensors.GpuTemp = 83; Pixels(v); v.Sensors.GpuTemp = 82; string stay = Pixels(v); HudView w = Make(look, slim, full); w.Config.AlertTemp = 80; w.Config.Background = w.Config.RetroBack = 0; w.Config.Accent = 1; w.Sensors.GpuTemp = 82; Is(n + "nao aceso a 82", Pixels(w) == stay, false); v.Sensors.GpuTemp = 80; Pixels(v); v.Sensors.GpuTemp = 82; Is(n + "apagado volta ao normal", Pixels(v), Pixels(w));
     }
+    // Carregamento: sem quadros novos, o jogo na frente mantém os números; outro programa não os herda.
+    SteadyFrames s1 = new SteadyFrames(); FrameStats a1 = F(false), b1 = F(true); bool g1 = true; Is("jogo medido", s1.Next(7, a1, ref g1), a1);
+    for (int i = 0; i < 3; i++) { g1 = false; Is("carregando mantem os numeros", s1.Next(7, null, ref g1), a1); Is("carregando continua jogo", g1, true); }
+    g1 = true; Is("volta a medir", s1.Next(7, b1, ref g1), b1); g1 = false; Is("outro programa sem quadros", s1.Next(9, null, ref g1), null); Is("outro programa nao vira jogo", g1, false);
+    g1 = false; Is("navegador medido", s1.Next(9, a1, ref g1), a1); g1 = false; Is("navegador parado nao segura", s1.Next(9, null, ref g1), null); g1 = false; Is("volta ao jogo carregando", s1.Next(7, null, ref g1), b1); g1 = false; Is("nada na frente", s1.Next(0, null, ref g1), null); Is("nada nao e jogo", g1, false);
     Console.WriteLine(checks + " conferencias, falhas: " + fails); return fails; }
 }

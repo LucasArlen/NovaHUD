@@ -41,6 +41,7 @@ namespace NovaHud
         MenuWindow menuWindow;
         IntPtr lastWindow;
         readonly SessionRecorder recorder = new SessionRecorder();
+        readonly SteadyFrames steady = new SteadyFrames();
         readonly SessionStore store = new SessionStore();
         SessionWindow sessionWindow;
 
@@ -116,7 +117,8 @@ namespace NovaHud
             GetWindowThreadProcessId(fg, out pid);
             // Com o menu em foco, continua medindo e acompanhando o jogo que estava aberto.
             bool gameFocused = pid != ownPid;
-            if (pid == ownPid && lastWindow != IntPtr.Zero)
+            // Numa troca de tela, o Windows pode ficar um instante sem janela em foco: vale a última.
+            if ((pid == ownPid || fg == IntPtr.Zero) && lastWindow != IntPtr.Zero)
             {
                 fg = lastWindow;
                 GetWindowThreadProcessId(fg, out pid);
@@ -129,9 +131,10 @@ namespace NovaHud
                 if (profiles.Follow(ProcessName((int)pid))) ApplyLook();
             }
 
-            view.Frames = pid == 0 ? null : tracer.Get((int)pid);
-            bool isGame = view.Frames != null && detector.IsGame(pid, fg, profiles.All);
-            if (gameFocused && isGame) recorder.Frames((int)pid, view.Frames, tracer, sensors);
+            FrameStats measured = pid == 0 ? null : tracer.Get((int)pid);
+            bool isGame = measured != null && detector.IsGame(pid, fg, profiles.All);
+            view.Frames = steady.Next(pid, measured, ref isGame);
+            if (gameFocused && isGame && measured != null) recorder.Frames((int)pid, view.Frames, tracer, sensors);
             if (view.Cause != null && DateTime.UtcNow > causeUntil)
             {
                 view.Cause = null;
@@ -184,9 +187,9 @@ namespace NovaHud
                 seconds++;
                 sensors.WantCpuTemp = isGame && config.Cpu;
                 view.Sensors = sensors.Read();
-                if (isGame && view.Sensors.HasGpu)
+                if (isGame && measured != null && view.Sensors.HasGpu)
                     view.Limit = limiter.Add(view.Frames.Fps, view.Sensors.GpuLoad, view.Game == null ? 0 : view.Game.Hz, cap);
-                else { limiter.Reset(); view.Limit = ""; }
+                else if (!isGame) { limiter.Reset(); view.Limit = ""; }
                 recorder.Second((int)pid, gameFocused, view.Sensors);
                 string exe, name;
                 if (recorder.IsGame((int)pid, out exe, out name)) lastGame = new KeyValuePair<string, string>(exe, name);
