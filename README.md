@@ -1,91 +1,129 @@
 # Nova Pulse
 
-Overlay de desempenho para jogos no Windows 11, feito para conviver com mods: ele **não injeta nada no jogo**. O FPS vem dos eventos que o próprio Windows emite (ETW), e o painel é uma janela transparente por cima da tela.
+Overlay de desempenho para jogos no Windows. Mostra FPS, frametime e dados da placa de vídeo e do processador, sem injetar código no jogo. Antes chamado NovaHud.
+
+**[Baixar a versão mais recente](https://github.com/LucasArlen/NovaHud/releases/latest)** · Windows 10 e 11 · Gratuito · Código aberto (MIT)
 
 ![Os cinco visuais](docs/visuais.png)
 
 *Imagens com dados simulados.*
 
-## O que ele mostra
+## Funções
 
-- FPS, frametime, 1% low e 0,1% low. Com Frame Generation, também o **FPS base** (os quadros que o jogo desenhou).
-- Placa de vídeo e processador: uso, temperatura, consumo, clock e memória.
-- Tecnologias em uso, que aparecem e somem conforme você liga e desliga no jogo: RT, DLSS, FG (Frame Generation), RR (Ray Reconstruction), FSR, XeSS.
-- Modo Completo: gargalo, latência, núcleo mais usado, ventoinha, power limit e clock da VRAM.
-- A causa provável de cada travada (VRAM cheia, disco, outro programa...), no resumo da partida e, se você quiser, também durante o jogo.
-- Resumo da partida ao fechar o jogo, com comparação entre sessões.
+### Medição
+- FPS, frametime, 1% low e 0,1% low
+- FPS base, sem os quadros gerados por Frame Generation
+- Placa de vídeo: uso, temperatura, consumo, clock e VRAM
+- Processador e memória: uso, temperatura, consumo, clock e RAM
+- API gráfica, resolução e taxa de atualização
+- Tecnologias ativas no jogo: RT, DLSS, Frame Generation, Ray Reconstruction, FSR e XeSS
+- Modo Completo: gargalo, latência, núcleo mais usado, ventoinha, power limit e clock da VRAM
 
-Há cinco visuais (Cápsula, NVIDIA, AMD, Clássico e Retrô), ajuste livre de posição e tamanho, e perfil por jogo. Dois cliques no número ao lado de uma barra abrem a edição, para digitar o valor exato.
+### Travadas e sessões
+- Resumo ao fechar o jogo: FPS médio, 1% low, travadas e linha do tempo
+- Causa provável de cada travada, como VRAM cheia, disco ou outro programa (estimativa)
+- Aviso da causa durante o jogo, opcional
+- Comparação entre sessões, com anotações
 
-O **limitador de FPS**, geral ou por jogo, também não injeta nada: o Nova Pulse escreve o valor no perfil do driver da NVIDIA (o mesmo limite do NVIDIA App) e o driver segura os quadros. A mudança vale na próxima vez que o jogo abrir.
+### Aparência
+- Cinco visuais: Cápsula, NVIDIA, AMD, Clássico e Retrô
+- Posição, tamanho, fonte, cor e opacidade ajustáveis
+- Perfil por jogo
 
-![Menu](docs/menu.png)
+### Limitador de FPS
+- Geral ou por jogo, aplicado pelo driver da NVIDIA
+- Vale a partir da próxima abertura do jogo
 
-![Sessões](docs/sessoes.png)
+## Capturas de tela
+
+| Menu | Sessões |
+|---|---|
+| ![Menu](docs/menu.png) | ![Sessões](docs/sessoes.png) |
+
+## Compatibilidade
+
+| Placa de vídeo | NVIDIA | AMD | Intel |
+|---|:---:|:---:|:---:|
+| Uso, temperatura, clock e VRAM | Sim | Sim | Sim |
+| Consumo em watts | Sim | Sim | Não |
+| Limitador de FPS | Sim | Não | Não |
+| Testado em placa real | RTX 5070 | Não | Não |
+
+| Processador | AMD Ryzen | Intel |
+|---|:---:|:---:|
+| Uso e clock | Sim | Sim |
+| Temperatura e consumo | Com PawnIO | Com PawnIO e `IntelMSR.bin` |
+
+A leitura de placas AMD e Intel foi verificada apenas com dados simulados. Valores que a placa ou o driver não informam ficam ocultos. Os visuais NVIDIA e AMD são apenas estilos e funcionam com qualquer placa.
 
 ## Requisitos
 
-- Windows 10 ou 11 de 64 bits. O .NET Framework 4.8 já vem nele.
-- Permissão de administrador, exigida pelo Windows para ler o FPS.
-- Placa de vídeo de qualquer marca. O que cada uma mostra:
+- Windows 10 ou 11, 64 bits
+- .NET Framework 4.8, já incluído no Windows
+- Permissão de administrador, exigida pelo Windows para a leitura do FPS
 
-| | NVIDIA | AMD | Intel |
-|---|---|---|---|
-| Uso, temperatura, clock e VRAM | sim | sim | sim |
-| Consumo em watts | sim | sim | não |
-| Limitador de FPS | sim | não | não |
+## Instalação
 
-- Temperatura e consumo do processador: AMD Ryzen e Intel, com o [PawnIO](https://pawnio.eu), que é opcional (veja abaixo).
+1. Baixe o `NovaPulse-Instalador.exe` em [Releases](https://github.com/LucasArlen/NovaHud/releases/latest).
+2. Execute o instalador e aceite o pedido de administrador.
+3. Se o SmartScreen aparecer, clique em **Mais informações → Executar assim mesmo**. O instalador não tem assinatura digital.
 
-O que a placa ou o driver não informar não aparece no overlay. **AMD e Intel ainda não foram testadas em placas de verdade**: a leitura usa os mesmos dados do Gerenciador de Tarefas e o driver da AMD, e foi conferida numa RTX 5070 e com dados simulados. Se algo sair errado na sua, abra uma issue. Os visuais "NVIDIA" e "AMD" são só estilos e funcionam com qualquer placa.
+Para atualizar, execute o instalador novo. Ajustes, perfis e sessões são mantidos, inclusive os do NovaHud.
 
-## Instalar
-
-Baixe o `NovaPulse-Instalador.exe` em [Releases](https://github.com/LucasArlen/NovaHUD/releases) e abra. Ele não tem assinatura digital, então o SmartScreen do Windows pode avisar: **Mais informações → Executar assim mesmo**. Para remover, use **Configurações → Aplicativos → Aplicativos instalados**.
-
-## Como compilar
-
-Não precisa instalar nada: usa o compilador C# que já vem no Windows.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File build.ps1
-```
-
-Para gerar também o instalador, acrescente `-Instalador`.
-
-Depois abra o `NovaPulse.exe`. Para ele abrir com o Windows, ligue **Comportamento → Iniciar com o Windows** no menu; o programa se copia para `C:\Program Files\Nova Pulse`.
+Para remover, use **Configurações → Aplicativos → Aplicativos instalados**.
 
 ### Temperatura e consumo do processador (opcional)
 
-Instale o [PawnIO](https://pawnio.eu), um driver gratuito e de código aberto. O instalador e o menu do Nova Pulse (**O que mostrar**) têm um atalho para o site. Em processadores AMD Ryzen, é só isso: os valores aparecem em até 30 segundos.
+1. Instale o [PawnIO](https://pawnio.eu), um driver gratuito e de código aberto.
+2. **AMD Ryzen:** nenhum passo adicional. Os valores aparecem em até 30 segundos.
+3. **Intel:** baixe o `IntelMSR.bin` em [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules/releases) e copie para `C:\Program Files\Nova Pulse`.
 
-Em processadores Intel, baixe também o `IntelMSR.bin` em [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules/releases) e coloque em `C:\Program Files\Nova Pulse`.
-
-Se você joga na FACEIT, use o PawnIO 2.1.0 ou mais novo: as versões antigas impediam o anti-cheat de abrir.
-
-Para compilar com a leitura do Ryzen embutida, coloque o `AMDFamily17.bin` (versão 0.2.12) em `src` antes. O instalador da página de Releases já vem com ele.
+Na FACEIT, use o PawnIO 2.1.0 ou superior. Versões anteriores impedem o anti-cheat de abrir.
 
 ## Atalhos
 
 | Atalho | Função |
 |---|---|
-| Ctrl+Alt+F8 | Troca o visual |
-| Ctrl+Alt+F9 | Abre o menu |
-| Ctrl+Alt+F10 | Mostra ou esconde o overlay |
-| Ctrl+Alt+F11 | Troca a posição |
+| Ctrl+Alt+F8 | Trocar o visual |
+| Ctrl+Alt+F9 | Abrir o menu |
+| Ctrl+Alt+F10 | Mostrar ou ocultar o overlay |
+| Ctrl+Alt+F11 | Trocar a posição |
 
-Todos podem ser trocados em **Comportamento → Atalhos do teclado**, inclusive por uma tecla sozinha, como F7. Ela deixa de funcionar nos outros programas enquanto o Nova Pulse estiver aberto.
+Os atalhos podem ser alterados em **Comportamento → Atalhos do teclado**. Uma tecla sozinha, como F7, deixa de funcionar nos outros programas enquanto o Nova Pulse estiver aberto.
 
-## Testes
+## Funcionamento
+
+- O FPS é lido dos eventos do Windows (ETW).
+- O overlay é uma janela transparente sobre a tela.
+- O limitador grava o valor no perfil do driver, o mesmo usado pelo NVIDIA App.
+
+## Como compilar
+
+Usa o compilador C# incluído no Windows.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
+- Para gerar o instalador, acrescente `-Instalador`.
+- Para incluir a leitura do Ryzen, coloque o `AMDFamily17.bin` 0.2.12, do [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules/tree/0.2.12), em `src` antes de compilar. O instalador publicado já o inclui.
+
+Testes:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File testes\testar.ps1
 ```
 
-## Aviso
+## Suporte
 
-Projeto pessoal, sem vínculo com NVIDIA, AMD ou MSI. As marcas citadas pertencem aos seus donos.
+Problemas e sugestões: [Issues](https://github.com/LucasArlen/NovaHud/issues). Informe o jogo, a placa de vídeo e o processador.
+
+## Projeto relacionado
+
+[Nova Orbit](https://github.com/LucasArlen/NovaOrbit): launcher de jogos com interface para controle.
 
 ## Licença
 
-[MIT](LICENSE). O instalador leva o módulo `AMDFamily17.bin`, do projeto [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules/tree/0.2.12), sem mudanças e sob a [LGPL-2.1](src/PawnIO.Modules.txt).
+[MIT](LICENSE). O instalador inclui o módulo `AMDFamily17.bin`, do projeto [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules/tree/0.2.12), sem alterações e sob a [LGPL-2.1](src/PawnIO.Modules.txt).
+
+Projeto independente, sem vínculo com NVIDIA, AMD, Intel ou MSI. As marcas pertencem aos respectivos donos.
