@@ -1,4 +1,4 @@
-# Nova Pulse
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo-escuro.png"><img src="docs/logo-claro.png" alt="Nova Pulse" width="326"></picture></h1>
 
 Overlay de desempenho para jogos no Windows. Mostra FPS, frametime e dados da placa de vídeo e do processador, sem injetar código no jogo. Antes chamado NovaHud.
 
