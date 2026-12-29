@@ -40,7 +40,8 @@ namespace NovaHud
         DateTime infoWanted, nextTechs;
         int seconds;
         MenuWindow menuWindow;
-        IntPtr lastWindow;
+        IntPtr lastWindow, orbitMenu;
+        Remote remote;
         readonly SessionRecorder recorder = new SessionRecorder();
         readonly SteadyFrames steady = new SteadyFrames();
         readonly Settled settled = new Settled();
@@ -86,6 +87,7 @@ namespace NovaHud
                 causeUntil = DateTime.UtcNow.AddSeconds(3);
                 view.InvalidateMeasure();
             };
+            remote = new Remote(delegate(string what) { Dispatcher.BeginInvoke(new Action(delegate { FromOrbit(what); })); });
             BuildTray();
             if (Array.IndexOf(keys, false) >= 0)
                 tray.ShowBalloonTip(5000, "Nova Pulse", "Um atalho já está em uso por outro programa. Troque em Personalizar, Comportamento.",
@@ -118,9 +120,11 @@ namespace NovaHud
             uint pid;
             GetWindowThreadProcessId(fg, out pid);
             // Com o menu em foco, continua medindo e acompanhando o jogo que estava aberto.
-            bool gameFocused = pid != ownPid;
+            // O menu rápido do Nova Orbit abre por cima do jogo: para o overlay, o jogo continua na frente.
+            orbitMenu = pid != ownPid && fg != IntPtr.Zero && IsOrbitMenu(fg) ? fg : IntPtr.Zero;
+            bool gameFocused = pid != ownPid && orbitMenu == IntPtr.Zero;
             // Numa troca de tela, o Windows pode ficar um instante sem janela em foco: vale a última.
-            if ((pid == ownPid || fg == IntPtr.Zero) && lastWindow != IntPtr.Zero)
+            if ((pid == ownPid || fg == IntPtr.Zero || orbitMenu != IntPtr.Zero) && lastWindow != IntPtr.Zero)
             {
                 fg = lastWindow;
                 GetWindowThreadProcessId(fg, out pid);
@@ -201,6 +205,7 @@ namespace NovaHud
             }
 
             bool firm = settled.Next(isGame, Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency);
+            if (remote != null) remote.Tell(Remote.Line(config, !userHidden));
             bool visible = !userHidden && !(menuWindow == null && config.OnlyInGames && tracer.Running && !firm);
             // Confere na janela de verdade: na abertura, o WPF a mostra depois da primeira passagem por aqui.
             if (visible != IsWindowVisible(hwnd))
@@ -225,6 +230,9 @@ namespace NovaHud
             int w = me.R - me.L, h = me.B - me.T, gap = config.Margin;
             int x = area.L + gap + (int)Math.Round((area.R - area.L - w - 2 * gap) * config.PosX / 100);
             int y = area.T + gap + (int)Math.Round((area.B - area.T - h - 2 * gap) * config.PosY / 100);
+            // Embaixo, ele ficaria por cima das opções do menu do Orbit: enquanto o menu está aberto, sobe.
+            Rect32 menu;
+            if (orbitMenu != IntPtr.Zero && GetWindowRect(orbitMenu, out menu) && menu.L <= area.L && menu.R >= area.R && y + h > menu.T) y = Math.Max(area.T + gap, menu.T - h);
             // HWND_TOPMOST de novo a cada vez: alguns jogos se colocam por cima.
             SetWindowPos(hwnd, new IntPtr(-1), x, y, 0, 0, 0x1 | 0x10);
         }
@@ -257,9 +265,7 @@ namespace NovaHud
                 }
                 else
                 {
-                    int[] order = { 0, 4, 1, 2, 5, 3 }; // sentido horário
-                    // Movido à mão, vai primeiro para o lugar pronto mais próximo.
-                    config.Corner = config.Spot < 0 ? config.Corner : order[(Array.IndexOf(order, config.Corner) + 1) % order.Length];
+                    config.NextCorner(1);
                     profiles.Save();
                     if (menuWindow != null) menuWindow.Sync();
                 }
@@ -268,6 +274,29 @@ namespace NovaHud
             }
             return IntPtr.Zero;
         }
+
+        // Um toque vindo do menu do Orbit. Vale para o jogo aberto, como nos atalhos.
+        void FromOrbit(string what)
+        {
+            if (what == "Mostrar") userHidden = !userHidden;
+            else
+            {
+                Remote.Apply(what, config);
+                userHidden = false; // quem troca quer ver
+                ApplyLook();
+                profiles.Save();
+                if (menuWindow != null) menuWindow.Sync();
+            }
+            Refresh();
+        }
+
+        // A janela do menu rápido, e só ela: a Órbita continua não sendo um jogo.
+        static bool IsOrbitMenu(IntPtr w)
+        {
+            System.Text.StringBuilder s = new System.Text.StringBuilder(16);
+            return GetClassName(w, s, s.Capacity) > 0 && s.ToString() == OrbitMenu;
+        }
+        public static string OrbitMenu = "NovaMenu";
 
         void OnSessionFinished(Session s)
         {
@@ -420,6 +449,7 @@ namespace NovaHud
             closing = true;
             recorder.CloseAll(); // guarda a partida em andamento
             PauseKeys();
+            if (remote != null) remote.Dispose();
             tray.Visible = false;
             tray.Dispose();
             tracer.Dispose();
@@ -434,6 +464,7 @@ namespace NovaHud
         struct MonitorInfo { public int Size; public Rect32 Monitor, Work; public int Flags; }
 
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int max);
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);

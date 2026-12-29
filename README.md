@@ -29,6 +29,7 @@ Overlay de desempenho para jogos no Windows. Mostra FPS, frametime e dados da pl
 - Cinco visuais: Cápsula, NVIDIA, AMD, Clássico e Retrô
 - Posição, tamanho, fonte, cor e opacidade ajustáveis
 - Perfil por jogo
+- Controle pelo menu rápido do [Nova Orbit](https://github.com/LucasArlen/NovaOrbit), sem atalhos de teclado
 
 ### Limitador de FPS
 - Geral ou por jogo, aplicado pelo driver da NVIDIA

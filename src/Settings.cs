@@ -93,7 +93,12 @@ namespace NovaHud
 
         public static readonly int[] Looks = { 2, 3, 4, 1, 5 }; // na ordem do menu
 
-        public void NextLook() { SetLook(Looks[(Array.IndexOf(Looks, Look) + 1) % Looks.Length]); }
+        public void NextLook() { NextLook(1); }
+        public void NextLook(int by) { SetLook(Looks[(Array.IndexOf(Looks, Look) + by + Looks.Length) % Looks.Length]); }
+
+        // No sentido horário. Movido à mão, vai primeiro para o lugar pronto mais próximo.
+        static readonly int[] Round = { 0, 4, 1, 2, 5, 3 };
+        public void NextCorner(int by) { Corner = Spot < 0 ? Corner : Round[(Array.IndexOf(Round, Corner) + by + Round.Length) % Round.Length]; }
 
         public void CopyFrom(Settings other)
         {
