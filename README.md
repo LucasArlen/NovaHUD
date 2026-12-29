@@ -2,7 +2,7 @@
 
 Overlay de desempenho para jogos no Windows. Mostra FPS, frametime e dados da placa de vídeo e do processador, sem injetar código no jogo. Antes chamado NovaHud.
 
-**[Baixar a versão mais recente](https://github.com/LucasArlen/NovaHud/releases/latest)** · Windows 10 e 11 · Gratuito · Código aberto (MIT)
+**[Baixar a versão mais recente](https://github.com/LucasArlen/NovaPulse/releases/latest)** · Windows 10 e 11 · Gratuito · Código aberto (MIT)
 
 ![Os cinco visuais](docs/visuais.png)
 
@@ -64,7 +64,7 @@ A leitura de placas AMD e Intel foi verificada apenas com dados simulados. Valor
 
 ## Instalação
 
-1. Baixe o `NovaPulse-Instalador.exe` em [Releases](https://github.com/LucasArlen/NovaHud/releases/latest).
+1. Baixe o `NovaPulse-Instalador.exe` em [Releases](https://github.com/LucasArlen/NovaPulse/releases/latest).
 2. Execute o instalador e aceite o pedido de administrador.
 3. Se o SmartScreen aparecer, clique em **Mais informações → Executar assim mesmo**. O instalador não tem assinatura digital.
 
@@ -116,7 +116,7 @@ powershell -ExecutionPolicy Bypass -File testes\testar.ps1
 
 ## Suporte
 
-Problemas e sugestões: [Issues](https://github.com/LucasArlen/NovaHud/issues). Informe o jogo, a placa de vídeo e o processador.
+Problemas e sugestões: [Issues](https://github.com/LucasArlen/NovaPulse/issues). Informe o jogo, a placa de vídeo e o processador.
 
 ## Projeto relacionado
 
